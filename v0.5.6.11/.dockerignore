@@ -1,0 +1,12 @@
+.git
+**/.env*
+**/.venv
+**/__pycache__
+**/*.pyc
+**/node_modules
+**/dist
+**/build
+k8s
+img
+backend/mysql
+*.md
