@@ -15,6 +15,8 @@ O RabbitMQ Monitor Portal reúne inventário, responsabilidade operacional e mon
 
 ## Estrutura e arquitetura
 
+![Arquitetura no Amazon EKS por ambiente, do Ingress à API, com armazenamento, processamento e integrações externas](img/architecture.png)
+
 | Diretório | Conteúdo |
 | --- | --- |
 | `backend/` | API FastAPI, coleta RabbitMQ, jobs, dispatcher e reconciliador Datadog, testes e SQL do MySQL. As dependências Python ficam em `requirements.txt`. |
