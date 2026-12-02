@@ -40,6 +40,7 @@ class QueueRead(ORMModel):
     monitor_anomaly: bool
     monitor_enabled: bool
     is_temporary: bool
+    temporary_regex: str | None = None
     is_removed: bool
     removed_at: datetime | None = None
     discovered_at: datetime | None = None

@@ -11,6 +11,7 @@ Entradas em ordem decrescente. As notas do projeto e os READMEs das versões ant
 - Restringiu a leitura privada aos clusters concedidos, acrescentou grupos leitores e o perfil global SRE OPS e preservou o link público de atendimento.
 - Adicionou o fluxo de manutenção do Datadog por tag e a origem Zabbix por vínculo de template, com a regra de substituição do acionamento SRE OPS.
 - Adicionou o upgrade automático do MySQL e o script 016 para o fluxo de chaveamento.
+- Agrupou filas temporárias por regex, com um monitor editável por grupo e lista de membros por vhost. A migração 017 adiciona os campos do agrupamento. A tela de login usa `branding/logo.svg`.
 
 ## v0.5.6.10
 

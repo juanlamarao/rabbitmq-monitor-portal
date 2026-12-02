@@ -127,6 +127,19 @@ def route_list_queue_templates(queue_id: int, db: Session = Depends(get_db)):
     return list_queue_template_bindings(db, queue_id)
 
 
+@router.get("/queues/{queue_id}/temporary-members")
+def route_list_temporary_members(queue_id: int, db: Session = Depends(get_db)):
+    group = db.get(RabbitMQQueue, queue_id)
+    if not group or group.temporary_regex is None:
+        raise HTTPException(404, 'Grupo de filas temporárias não encontrado.')
+    rows = db.execute(select(RabbitMQQueue.name, RabbitMQQueue.vhost).where(
+        RabbitMQQueue.cluster_id == group.cluster_id,
+        RabbitMQQueue.temporary_group_id == group.id,
+        RabbitMQQueue.is_removed.is_(False),
+    ).order_by(RabbitMQQueue.vhost, RabbitMQQueue.name))
+    return [{'name': name, 'vhost': vhost} for name, vhost in rows]
+
+
 @router.post("/queues/{queue_id}/templates", response_model=QueueMonitorTemplateRead, status_code=status.HTTP_201_CREATED)
 def route_add_queue_template(queue_id: int, payload: QueueMonitorTemplateCreate, db: Session = Depends(get_db)):
     return add_queue_template_binding(db, queue_id, payload)

@@ -19,6 +19,7 @@ Selecione a conexão MySQL do Portal. Confirme o schema antes do upgrade com `SE
 
 1. [015 — dimensões de cluster](../backend/mysql/upgrade/015_v0_5_6_10_cluster_extra_dimensions.sql)
 2. [016 — acesso e chaveamento](../backend/mysql/upgrade/016_cluster_access_and_cutover.sql)
+3. [017 — grupos de filas temporárias](../backend/mysql/upgrade/017_temporary_queue_groups.sql)
 
 ```sql
 SELECT TABLE_NAME, COLUMN_NAME, COLUMN_TYPE
@@ -27,7 +28,8 @@ WHERE TABLE_SCHEMA = DATABASE()
   AND COLUMN_NAME IN (
     'datadog_use_cluster_dimension', 'datadog_extra_dimensions',
     'can_edit', 'imported_from_zabbix', 'migration_sre_ops_disabled',
-    'datadog_maintenance_tag', 'datadog_downtime_id', 'datadog_maintenance_requested'
+    'datadog_maintenance_tag', 'datadog_downtime_id', 'datadog_maintenance_requested',
+    'temporary_regex', 'temporary_group_id'
   )
 ORDER BY TABLE_NAME, COLUMN_NAME;
 ```

@@ -8,6 +8,14 @@
 4. Após cadastrar a organização Datadog e configurar o mapeamento do cluster, acompanhe a sincronização e a reconciliação nas respectivas telas administrativas. Confira o vhost, o nome da fila e as dimensões no escopo esperado.
 5. A partir do alerta, abra a referência pública para consultar os dados operacionais da fila.
 
+## Grupos de filas temporárias
+
+Em **Clusters**, informe os regex na ordem em que devem ser avaliados. Cada expressão forma um grupo no cluster, incluindo todos os vhosts. Se uma fila corresponder a mais de uma regra, entra no primeiro grupo. Filas temporárias sem correspondência explícita continuam fora da sincronização individual.
+
+Em **Filas**, abra a linha identificada pelo regex para ver os nomes e vhosts descobertos. Associe um template de métricas e edite os parâmetros e acionamentos como em uma fila comum. O monitor existente é atualizado quando uma descoberta altera a composição do grupo. O filtro usa pares de vhost e fila. Grupos vazios não alertam por ausência de dados. No modo Prometheus, a ausência de uma série continua insuficiente para declarar uma fila removida.
+
+Se uma fila tinha um monitor individual antes de passar para o grupo, revise esse monitor no Datadog antes de ativar o consolidado. A descoberta preserva monitores remotos que já existiam.
+
 ## Consultar logs no laboratório
 
 Na raiz da versão, use o mesmo projeto Compose usado na inicialização.

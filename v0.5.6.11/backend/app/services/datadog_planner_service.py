@@ -272,18 +272,18 @@ def list_generated_monitors(
 def _bindings_stmt(datadog_org_id: int | None, template_id: int | None, queue_id: int | None = None):
     stmt = (
         select(QueueMonitorTemplate)
-        .where(QueueMonitorTemplate.enabled.is_(True))
         .join(QueueMonitorTemplate.queue)
         .join(QueueMonitorTemplate.template)
         .join(RabbitMQQueue.cluster)
         .join(RabbitMQCluster.datadog_org)
         .where(
-            RabbitMQQueue.is_removed.is_(False),
-            RabbitMQQueue.monitor_enabled.is_(True),
+            RabbitMQQueue.is_removed.is_(False) | RabbitMQQueue.temporary_regex.is_not(None),
+            RabbitMQQueue.monitor_enabled.is_(True) | RabbitMQQueue.temporary_regex.is_not(None),
             RabbitMQQueue.is_temporary.is_(False),
             RabbitMQCluster.is_active.is_(True),
             RabbitMQCluster.monitor_queues.is_(True),
-            MonitorTemplate.is_active.is_(True),
+            MonitorTemplate.is_active.is_(True) | RabbitMQQueue.temporary_regex.is_not(None),
+            QueueMonitorTemplate.enabled.is_(True) | RabbitMQQueue.temporary_regex.is_not(None),
             DatadogOrg.is_active.is_(True),
         )
         .options(
@@ -315,6 +315,13 @@ def build_datadog_plan(
         raise HTTPException(status_code=422, detail="sample_limit deve estar entre 1 e 100")
 
     bindings = list(db.scalars(_bindings_stmt(datadog_org_id, template_id, queue_id)).all())
+    group_ids = {binding.queue_id for binding in bindings if binding.queue.temporary_regex is not None}
+    members_by_group = {group_id: [] for group_id in group_ids}
+    if group_ids:
+        for group_id, vhost, name in db.execute(select(
+            RabbitMQQueue.temporary_group_id, RabbitMQQueue.vhost, RabbitMQQueue.name,
+        ).where(RabbitMQQueue.temporary_group_id.in_(group_ids), RabbitMQQueue.is_removed.is_(False))):
+            members_by_group[group_id].append((vhost, name))
     saved_by_key = {
         item.grouping_key: item
         for item in db.scalars(_scope_saved_stmt(datadog_org_id=datadog_org_id, template_id=template_id, queue_id=queue_id)).all()
@@ -323,6 +330,7 @@ def build_datadog_plan(
 
     from app.services.webhook_service import current_templates, render_webhook_actions, vicci_monitor_tags
     from app.services.cutover_service import has_synced_replacement, maintenance_tag
+    from app.services.temporary_queue_service import grouped_metric_scope
     webhook_templates = current_templates(db)
     buckets: list[DatadogPlanBucket] = []
     templates_without_query = set()
@@ -334,6 +342,23 @@ def build_datadog_plan(
         org = cluster.datadog_org
         effective_config = merge_effective_config(template, binding.overrides)
         integration = _integration_context(cluster, queue)
+        group_errors = []
+        group_members = members_by_group.get(queue.id, [])
+        if queue.temporary_regex is not None:
+            if queue.is_removed or not (queue.monitor_enabled and template.is_active and binding.enabled):
+                group_members = []
+            dimensions = [(item['key'], item['value']) for item in (cluster.datadog_extra_dimensions or [])]
+            if cluster.datadog_use_cluster_dimension is not False:
+                dimensions.insert(0, (integration['cluster_tag_key'], integration['rabbitmq_cluster_tag']))
+            try:
+                integration['datadog_scope'] = grouped_metric_scope(
+                    dimensions, integration['vhost_tag_key'], integration['queue_tag_key'], group_members,
+                )
+            except ValueError as exc:
+                group_errors.append(str(exc))
+        display_name = queue.temporary_regex or queue.name
+        display_vhost = "Todos os vhosts" if queue.temporary_regex is not None else queue.vhost
+        queue_count = len(group_members) if queue.temporary_regex is not None else 1
         context = {
             **effective_config,
             **integration,
@@ -342,11 +367,11 @@ def build_datadog_plan(
             "monitor_kind": template.monitor_kind,
             "portal_public_base_url": settings.portal_public_base_url.rstrip("/"),
             "cluster_name": cluster.name,
-            "vhost": queue.vhost,
-            "queue_name": queue.name,
+            "vhost": display_vhost,
+            "queue_name": display_name,
             "rabbitmq_cluster.name": integration["rabbitmq_cluster_tag"],
-            "vhost.name": queue.vhost,
-            "queue.name": queue.name,
+            "vhost.name": display_vhost,
+            "queue.name": display_name,
             "service_name": queue.service_name or "Não informado",
             "criticality": queue.criticality or "Não informada",
             "journey": queue.journey or "Não informada",
@@ -355,6 +380,11 @@ def build_datadog_plan(
             "tag.journey": _normalize_tag_value(queue.journey),
         }
         query, query_warnings = _normalize_dedicated_query(template.datadog_query_template, context)
+        if queue.temporary_regex is not None:
+            if (template.datadog_monitor_type or 'query alert') != 'query alert' or not query or '{' not in query:
+                group_errors.append("O grupo exige um template de monitor de métricas com filtro de tags.")
+            elif not group_errors:
+                query = re.sub(r"\{[^{}]*\}", lambda _: "{" + integration['datadog_scope'] + "}", query)
         message = _render_template(template.datadog_message_template or _default_message_template(), context) or ""
         # O marcador pode ser colocado em QUALQUER posição do corpo, inclusive
         # somente dentro de {{#is_alert}}. Legados sem marcador recebem fallback
@@ -381,11 +411,17 @@ def build_datadog_plan(
         # Identificador estável: permite recuperar o ID caso o registro local perca
         # a referência do monitor remoto. Reservado à governança do Portal.
         unique_tag = f"portal_binding_id:{binding.id}"
-        tags = [t for t in tags if not t.startswith(('portal_binding_id:', 'portal_instance:', 'portal_cutover:'))]
+        tags = [t for t in tags if not t.startswith(('portal_binding_id:', 'portal_instance:', 'portal_cutover:', 'portal_temp_group:'))]
         tags.extend([unique_tag, f'portal_instance:{settings.app_env}', 'managed_by:rabbitmq-monitor-portal', maintenance_tag(cluster)])
+        if queue.temporary_regex is not None:
+            tags.append(f'portal_temp_group:{settings.app_env}-{queue.id}')
         tags = list(dict.fromkeys(tags))
-        options = template.datadog_options or {}
-        errors: list[str] = []
+        options = dict(template.datadog_options or {})
+        if queue.temporary_regex is not None:
+            options.pop('on_missing_data', None)
+            options.pop('notify_by', None)
+            options['notify_no_data'] = False
+        errors: list[str] = group_errors
         if migration_sre_ops and not getattr(webhook_templates.get('sre_ops'), 'url', None):
             errors.append("Configure a URL do webhook SRE OPS antes de publicar monitores migrados.")
         warnings: list[str] = list(query_warnings)
@@ -407,8 +443,8 @@ def build_datadog_plan(
                 cluster_id=cluster.id,
                 cluster_name=cluster.name,
                 rabbitmq_cluster_tag=integration["rabbitmq_cluster_tag"],
-                vhost=queue.vhost,
-                queue=queue.name,
+                vhost=display_vhost,
+                queue=display_name,
                 service_name=queue.service_name,
                 criticality=queue.criticality,
                 owner_email=queue.owner_email,
@@ -452,9 +488,9 @@ def build_datadog_plan(
                 monitor_kind=template.monitor_kind,
                 strategy="dedicated",
                 effective_config=effective_config,
-                queue_count=1,
-                customized_queue_count=1 if binding.overrides else 0,
-                inherited_queue_count=0 if binding.overrides else 1,
+                queue_count=queue_count,
+                customized_queue_count=queue_count if binding.overrides else 0,
+                inherited_queue_count=0 if binding.overrides else queue_count,
                 query=query,
                 message=message,
                 tags=tags,
@@ -614,4 +650,4 @@ def persist_datadog_plan(
 def bucket_name(bucket: DatadogPlanBucket) -> str:
     sample = bucket.sample_queues[0] if bucket.sample_queues else None
     suffix = f" - {sample.cluster_name} / {sample.vhost} / {sample.queue}" if sample else f" ({bucket.bucket_key})"
-    return f"[RabbitMQ] {bucket.template_code}{suffix}"
+    return f"[RabbitMQ] {bucket.template_code}{suffix}"[:500]

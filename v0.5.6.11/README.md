@@ -25,7 +25,7 @@ O RabbitMQ Monitor Portal reúne inventário, responsabilidade operacional e mon
 
 O frontend React/TypeScript é servido pelo Nginx, que encaminha `/api/` ao FastAPI. O MySQL mantém inventário, configuração, fila de sincronização e auditoria. O Redis mantém sessões, cache de diretório e filas de jobs RQ. Workers executam a coleta, e processos dedicados aplicam e reconciliam o estado dos monitores. [Arquitetura](docs/architecture.md)
 
-Para incluir a marca corporativa na tela de login, coloque o SVG autorizado em `frontend/public/branding/btg-logo.svg` antes de construir a imagem frontend.
+Para incluir a marca corporativa na tela de login, coloque o SVG autorizado em `frontend/public/branding/logo.svg` antes de construir a imagem frontend.
 
 ## Desenvolvimento local
 

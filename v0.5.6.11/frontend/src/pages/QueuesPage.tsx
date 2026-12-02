@@ -23,6 +23,7 @@ import {
   Switch,
   Table,
   TableBody,
+  TableContainer,
   TableCell,
   TableHead,
   TableRow,
@@ -159,6 +160,12 @@ export default function QueuesPage() {
     queryKey: ['queue-template-bindings', selectedQueue?.id],
     queryFn: () => apiRequest<QueueMonitorTemplate[]>(`/components/queues/${selectedQueue?.id}/templates`),
     enabled: Boolean(selectedQueue),
+  });
+  const temporaryMembers = useQuery({
+    queryKey: ['temporary-members', selectedQueue?.id],
+    queryFn: () => apiRequest<Array<{ name: string; vhost: string }>>(`/components/queues/${selectedQueue?.id}/temporary-members`),
+    enabled: Boolean(selectedQueue?.temporary_regex),
+    refetchInterval: 30000,
   });
   const { data: pageResult, isLoading } = useQuery({
     queryKey: ['queues', 'paged', clusterFilter, page, pageSize, showRemovedOnly, debouncedSearch, templateFilter, customizedOnly],
@@ -397,9 +404,9 @@ export default function QueuesPage() {
             {queues.map((queue) => (
               <TableRow key={queue.id} hover sx={{ opacity: queue.is_removed ? 0.65 : 1 }}>
                 <TableCell>
-                  <Typography fontWeight={700}>{queue.name}</Typography>
+                  <Typography fontWeight={700} sx={{ overflowWrap: 'anywhere' }}>{queue.temporary_regex || queue.name}</Typography>
                   <Typography variant="caption" color="text.secondary">
-                    vhost: {queue.vhost}
+                    {queue.temporary_regex ? 'Grupo de filas temporárias' : `vhost: ${queue.vhost}`}
                   </Typography>
                 </TableCell>
                 <TableCell>{clusterById.get(queue.cluster_id)?.name || `#${queue.cluster_id}`}</TableCell>
@@ -479,10 +486,10 @@ export default function QueuesPage() {
             <Stack spacing={2} sx={{ mt: 1 }}>
               <Grid container spacing={2}>
                 <Grid item xs={12}>
-                  <TextField label="Name" value={selectedQueue.name} fullWidth disabled />
+                  <TextField label={selectedQueue.temporary_regex ? 'Regex do grupo' : 'Name'} value={selectedQueue.temporary_regex || selectedQueue.name} fullWidth disabled />
                 </Grid>
                 <Grid item xs={12} md={4}>
-                  <TextField label="Vhost" value={selectedQueue.vhost} fullWidth disabled />
+                  <TextField label="Vhost" value={selectedQueue.temporary_regex ? 'Todos os vhosts do cluster' : selectedQueue.vhost} fullWidth disabled />
                 </Grid>
                 <Grid item xs={12} md={4}>
                   <TextField label="Type" value={selectedQueue.type || '-'} fullWidth disabled />
@@ -493,6 +500,21 @@ export default function QueuesPage() {
               </Grid>
 
               <Divider />
+
+              {selectedQueue.temporary_regex && <Paper variant="outlined" sx={{ p: 2 }}>
+                <Typography fontWeight={700}>Filas descobertas pelo regex{temporaryMembers.data ? ` (${temporaryMembers.data.length})` : ''}</Typography>
+                {temporaryMembers.isLoading && <Typography variant="body2">Carregando filas…</Typography>}
+                {temporaryMembers.isError && <Alert severity="error">Não foi possível consultar as filas do grupo.</Alert>}
+                {temporaryMembers.data?.length === 0 && <Typography variant="body2">Nenhuma fila encontrada na descoberta.</Typography>}
+                {Boolean(temporaryMembers.data?.length) && <TableContainer sx={{ maxHeight: 240 }}>
+                  <Table size="small" stickyHeader>
+                    <TableHead><TableRow><TableCell>Fila</TableCell><TableCell>Vhost</TableCell></TableRow></TableHead>
+                    <TableBody>{temporaryMembers.data?.map(({ name, vhost }) => <TableRow key={JSON.stringify([vhost, name])}>
+                      <TableCell sx={{ overflowWrap: 'anywhere' }}>{name}</TableCell><TableCell>{vhost}</TableCell>
+                    </TableRow>)}</TableBody>
+                  </Table>
+                </TableContainer>}
+              </Paper>}
 
               <TextField label="Descrição" value={editState.description} onChange={(e) => setEditState({ ...editState, description: e.target.value })} multiline minRows={2} disabled={readOnly} />
               <Grid container spacing={2}>
@@ -583,7 +605,9 @@ export default function QueuesPage() {
                               variant="outlined"
                               startIcon={<Add />}
                               onClick={() => addDraftTemplate(template)}
-                              disabled={!draftReady}
+                              disabled={!draftReady || Boolean(selectedQueue.temporary_regex && draftBindings.some(
+                                (binding) => !removedBindingIds.includes(binding.id)
+                              ))}
                             >
                               Adicionar
                             </Button>

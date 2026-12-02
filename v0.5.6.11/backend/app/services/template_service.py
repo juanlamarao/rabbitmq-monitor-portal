@@ -214,7 +214,7 @@ def get_template_usage(db: Session, template_id: int, *, cluster_ids: set[int] |
             {
                 "binding_id": binding.id,
                 "queue_id": binding.queue_id,
-                "queue_name": queue.name if queue else "<queue removida>",
+                "queue_name": (queue.temporary_regex or queue.name) if queue else "<queue removida>",
                 "vhost": queue.vhost if queue else "-",
                 "cluster_id": queue.cluster_id if queue else 0,
                 "cluster_name": cluster.name if cluster else "-",
@@ -353,9 +353,13 @@ def list_queue_template_bindings(db: Session, queue_id: int) -> list[dict[str, A
 
 
 def add_queue_template_binding(db: Session, queue_id: int, payload: QueueMonitorTemplateCreate) -> dict[str, Any]:
-    queue = _get_queue(db, queue_id)
+    queue = db.scalar(select(RabbitMQQueue).where(RabbitMQQueue.id == queue_id).with_for_update())
+    if not queue:
+        raise HTTPException(404, 'Fila não encontrada.')
     if queue.is_temporary:
         raise HTTPException(status_code=409, detail='Fila temporária: não permite templates.')
+    if queue.temporary_regex is not None and queue.template_bindings:
+        raise HTTPException(422, "Um grupo de filas temporárias aceita um único template.")
     template = _get_queue_template(db, payload.template_id)
     binding = QueueMonitorTemplate(
         queue_id=queue.id,
@@ -434,6 +438,9 @@ def delete_queue_template_binding(db: Session, queue_id: int, binding_id: int) -
     if binding.queue.is_temporary:
         raise HTTPException(status_code=409, detail='Fila temporária: não permite editar templates.')
     before = serialize_queue_template_binding(binding)
+    if binding.queue.temporary_regex is not None:
+        from app.services.temporary_queue_service import retire_group_monitor
+        retire_group_monitor(db, queue_id, binding_id)
     db.delete(binding)
     create_audit_log(
         db,

@@ -28,6 +28,7 @@ def cleanup_removed_queues(db: Session, *, retention_days: int = 60, limit: int 
         .options(selectinload(RabbitMQQueue.cluster))
         .where(
             RabbitMQQueue.is_removed.is_(True),
+            RabbitMQQueue.temporary_regex.is_(None),
             RabbitMQQueue.removed_at.is_not(None),
             RabbitMQQueue.removed_at <= cutoff,
         )

@@ -22,7 +22,8 @@ def overview(request: Request, db: Session = Depends(get_db)):
     monitors_allowed = GeneratedMonitor.cluster_id.in_(scope) if scope is not None else True
     total_clusters = db.scalar(select(func.count()).select_from(RabbitMQCluster).where(clusters_allowed)) or 0
     active_clusters = db.scalar(select(func.count()).select_from(RabbitMQCluster).where(clusters_allowed, RabbitMQCluster.is_active.is_(True))) or 0
-    active_queues = db.scalar(select(func.count()).select_from(RabbitMQQueue).where(queues_allowed, RabbitMQQueue.is_removed.is_(False))) or 0
+    visible_queue = RabbitMQQueue.is_removed.is_(False) & RabbitMQQueue.temporary_group_id.is_(None)
+    active_queues = db.scalar(select(func.count()).select_from(RabbitMQQueue).where(queues_allowed, visible_queue)) or 0
     monitor_count = db.scalar(select(func.count()).select_from(GeneratedMonitor).where(
         monitors_allowed, GeneratedMonitor.is_active.is_(True), GeneratedMonitor.sync_status == "synced"
     )) or 0
@@ -31,7 +32,7 @@ def overview(request: Request, db: Session = Depends(get_db)):
         monitors_allowed, GeneratedMonitor.is_active.is_(True), GeneratedMonitor.sync_status.in_(attention_states)
     )) or 0
 
-    queue_count = func.sum(case((RabbitMQQueue.is_removed.is_(False), 1), else_=0)).label("queue_count")
+    queue_count = func.sum(case((visible_queue, 1), else_=0)).label("queue_count")
     clusters = db.execute(
         select(RabbitMQCluster.id, RabbitMQCluster.name, RabbitMQCluster.environment,
                RabbitMQCluster.is_active, RabbitMQCluster.last_discovery_at, queue_count)

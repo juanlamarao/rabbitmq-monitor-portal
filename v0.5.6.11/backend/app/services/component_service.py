@@ -24,6 +24,7 @@ def list_queues(
 ) -> list[RabbitMQQueue]:
     stmt = (
         select(RabbitMQQueue)
+        .where(RabbitMQQueue.temporary_group_id.is_(None))
         .options(selectinload(RabbitMQQueue.template_bindings).selectinload(QueueMonitorTemplate.template),
                  selectinload(RabbitMQQueue.sync_ticket))
         .order_by(RabbitMQQueue.cluster_id, RabbitMQQueue.vhost, RabbitMQQueue.name)
@@ -41,6 +42,7 @@ def list_queues(
         stmt = stmt.where(
             or_(
                 RabbitMQQueue.name.like(like),
+                RabbitMQQueue.temporary_regex.like(like),
                 RabbitMQQueue.vhost.like(like),
                 RabbitMQQueue.service_name.like(like),
                 RabbitMQQueue.journey.like(like),
@@ -64,14 +66,14 @@ def list_queues_page(
     customized_only: bool = False,
 ) -> dict[str, Any]:
     """Server-side pagination. Filter/COUNT in MySQL; hydrate only one page."""
-    query = select(RabbitMQQueue.id).where(RabbitMQQueue.cluster_id == cluster_id)
+    query = select(RabbitMQQueue.id).where(RabbitMQQueue.cluster_id == cluster_id, RabbitMQQueue.temporary_group_id.is_(None))
     if removed_only:
         query = query.where(RabbitMQQueue.is_removed.is_(True))
     elif not include_removed:
         query = query.where(RabbitMQQueue.is_removed.is_(False))
     if search:
         like = f"%{search}%"
-        query = query.where(or_(RabbitMQQueue.name.like(like), RabbitMQQueue.vhost.like(like),
+        query = query.where(or_(RabbitMQQueue.name.like(like), RabbitMQQueue.temporary_regex.like(like), RabbitMQQueue.vhost.like(like),
                                 RabbitMQQueue.service_name.like(like), RabbitMQQueue.journey.like(like)))
     if template_id or customized_only:
         sub = select(QueueMonitorTemplate.id).where(QueueMonitorTemplate.queue_id == RabbitMQQueue.id)
@@ -190,6 +192,8 @@ def save_queue_configuration(db: Session, queue_id: int, payload: QueueConfigura
     desired = {item.template_id: item for item in payload.templates}
     if len(desired) != len(payload.templates):
         raise HTTPException(status_code=422, detail="Template duplicado na lista enviada")
+    if queue.temporary_regex is not None and len(desired) > 1:
+        raise HTTPException(422, "Um grupo de filas temporárias aceita um único template.")
 
     all_templates = {t.id: t for t in db.scalars(select(MonitorTemplate).where(MonitorTemplate.id.in_(list(desired)))).all()} if desired else {}
     for template_id in desired:

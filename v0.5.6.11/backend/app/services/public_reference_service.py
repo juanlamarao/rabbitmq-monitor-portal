@@ -4,6 +4,7 @@ from sqlalchemy import or_, select
 from sqlalchemy.orm import Session, selectinload
 
 from app.models.cluster import RabbitMQCluster
+from app.core.config import settings
 from app.models.component import RabbitMQQueue
 from app.models.monitor_template import QueueMonitorTemplate
 from app.schemas.public_reference import PublicAppliedTemplateRead, PublicQueueReferenceRead
@@ -64,6 +65,8 @@ def get_public_queue_reference(db: Session, *, rabbitmq_cluster: str, vhost: str
         ])
         scope_query = ('tag:"managed_by:rabbitmq-monitor-portal" scope:('
                        + ' AND '.join(f'"{value}"' for value in scope_filters) + ')')
+        if queue_obj.temporary_regex is not None:
+            scope_query = f'tag:"portal_temp_group:{settings.app_env}-{queue_obj.id}"'
         datadog_monitors_url = f"{org_url}/monitors/manage?q={quote(scope_query, safe='')}"
 
     return PublicQueueReferenceRead(
@@ -73,8 +76,8 @@ def get_public_queue_reference(db: Session, *, rabbitmq_cluster: str, vhost: str
         datadog_monitors_url=datadog_monitors_url,
         environment=cluster.environment,
         business_line=cluster.business_line,
-        vhost=queue_obj.vhost,
-        queue=queue_obj.name,
+        vhost="Todos os vhosts" if queue_obj.temporary_regex is not None else queue_obj.vhost,
+        queue=queue_obj.temporary_regex or queue_obj.name,
         type=queue_obj.type,
         state=queue_obj.state,
         service_name=queue_obj.service_name,

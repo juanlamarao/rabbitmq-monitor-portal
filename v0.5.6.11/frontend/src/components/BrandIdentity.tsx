@@ -1,7 +1,7 @@
 import { Box, Stack, Typography } from '@mui/material';
 import { useState } from 'react';
 
-/** Place the approved corporate logo at frontend/public/branding/btg-logo.svg. */
+/** Place the approved corporate logo at frontend/public/branding/logo.svg. */
 export function BtgLogo({
   compact = false,
   dark = false,
@@ -15,7 +15,7 @@ export function BtgLogo({
   const color = dark ? '#FFFFFF' : '#082B5D';
   return <Box sx={{ display: 'inline-flex', alignItems: 'center', justifyContent: 'center', minWidth: compact ? 42 : 150, minHeight: compact ? 23 : 60 }}>
     {notAvailable ? (hideTextFallback ? null : <Typography sx={{ fontSize: compact ? 14 : 17, fontWeight: 900, letterSpacing: '-.07em', color }}>BTG</Typography>)
-      : <Box component="img" src="/branding/btg-logo.svg" alt="Logo BTG" onError={() => setNotAvailable(true)}
+      : <Box component="img" src="/branding/logo.svg" alt="Logo BTG" onError={() => setNotAvailable(true)}
         sx={{ height: compact ? 24 : 58, maxWidth: compact ? 77 : 195, maxHeight: 58, objectFit: 'contain' }} />}
   </Box>;
 }

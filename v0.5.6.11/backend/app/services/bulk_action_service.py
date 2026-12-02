@@ -43,6 +43,7 @@ def _build_queue_stmt(filters: QueueBulkFilter):
         stmt = stmt.where(
             or_(
                 RabbitMQQueue.name.like(like),
+                RabbitMQQueue.temporary_regex.like(like),
                 RabbitMQQueue.vhost.like(like),
                 RabbitMQQueue.service_name.like(like),
                 RabbitMQQueue.journey.like(like),
@@ -74,7 +75,7 @@ def _apply_python_filters(queues: list[RabbitMQQueue], filters: QueueBulkFilter)
         regex = re.compile(filters.name_regex)
     except re.error as exc:
         raise HTTPException(status_code=422, detail=f"Regex inválida: {exc}") from exc
-    return [queue for queue in queues if regex.search(queue.name)]
+    return [queue for queue in queues if regex.search(queue.temporary_regex or queue.name)]
 
 
 def get_matching_queues(db: Session, filters: QueueBulkFilter, *, enforce_limit: bool = True) -> list[RabbitMQQueue]:
@@ -95,8 +96,8 @@ def _serialize_queue_preview(queue: RabbitMQQueue) -> dict[str, Any]:
         "id": queue.id,
         "cluster_id": queue.cluster_id,
         "cluster_name": queue.cluster.name if queue.cluster else None,
-        "vhost": queue.vhost,
-        "name": queue.name,
+        "vhost": "Todos os vhosts" if queue.temporary_regex is not None else queue.vhost,
+        "name": queue.temporary_regex or queue.name,
         "criticality": queue.criticality,
         "owner_email": queue.owner_email,
         "service_name": queue.service_name,
@@ -195,6 +196,12 @@ def apply_bulk_action(db: Session, payload: QueueBulkActionRequest) -> dict[str,
         template = _get_template(db, payload.template_id, require_active=True)
         details["template"] = {"id": template.id, "code": template.code, "name": template.name}
         for queue in queues:
+            if queue.temporary_regex is not None:
+                db.execute(select(RabbitMQQueue.id).where(RabbitMQQueue.id == queue.id).with_for_update())
+                if db.scalar(select(QueueMonitorTemplate.id).where(QueueMonitorTemplate.queue_id == queue.id)
+                             .limit(1).with_for_update()):
+                    skipped += 1
+                    continue
             if _find_binding(queue, template.id):
                 skipped += 1
                 continue
@@ -234,6 +241,9 @@ def apply_bulk_action(db: Session, payload: QueueBulkActionRequest) -> dict[str,
             if not binding:
                 skipped += 1
                 continue
+            if queue.temporary_regex is not None:
+                from app.services.temporary_queue_service import retire_group_monitor
+                retire_group_monitor(db, queue.id, binding.id)
             db.delete(binding)
             affected += 1
         create_audit_log(

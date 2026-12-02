@@ -166,6 +166,7 @@ export interface QueueItem {
   monitor_anomaly: boolean;
   monitor_enabled: boolean;
   is_temporary: boolean;
+  temporary_regex?: string | null;
   is_removed: boolean;
   removed_at?: string | null;
   discovered_at?: string | null;

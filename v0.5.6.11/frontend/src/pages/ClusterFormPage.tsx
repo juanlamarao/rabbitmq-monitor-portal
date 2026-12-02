@@ -495,10 +495,13 @@ export default function ClusterFormPage() {
                     <Typography fontWeight={700} gutterBottom>
                       Regex para filas temporárias
                     </Typography>
+                    <Typography variant="body2" color="text.secondary" sx={{ mb: 1 }}>
+                      Cada regex cria um grupo em Filas. Se mais de um regex casar, vale o primeiro.
+                    </Typography>
                     <Stack spacing={1}>
                       {form.temporary_queue_regexes.map((regex, index) => (
                         <Stack key={index} direction="row" spacing={1}>
-                          <TextField value={regex} onChange={(e) => updateRegex(index, e.target.value)} fullWidth placeholder="^$" disabled={!canEdit} />
+                          <TextField value={regex} onChange={(e) => updateRegex(index, e.target.value)} fullWidth placeholder="^temporaria-" disabled={!canEdit} />
                           <IconButton onClick={() => removeRegex(index)} disabled={!canEdit || form.temporary_queue_regexes.length === 1}>
                             <Delete />
                           </IconButton>

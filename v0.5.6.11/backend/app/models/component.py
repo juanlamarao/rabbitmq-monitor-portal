@@ -43,6 +43,8 @@ class RabbitMQQueue(Base):
     monitor_anomaly: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
     monitor_enabled: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
     is_temporary: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
+    temporary_regex: Mapped[str | None] = mapped_column(String(500))
+    temporary_group_id: Mapped[int | None] = mapped_column(ForeignKey("rabbitmq_queues.id", ondelete="SET NULL"), index=True)
 
     is_removed: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
     removed_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)

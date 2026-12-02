@@ -8,6 +8,7 @@ from sqlalchemy.engine import Connection, Engine
 
 MIGRATION_015 = "015_v0_5_6_10_cluster_extra_dimensions.sql"
 MIGRATION_016 = "016_cluster_access_and_cutover.sql"
+MIGRATION_017 = "017_temporary_queue_groups.sql"
 MIGRATION_DIRECTORY = Path(__file__).resolve().parents[2] / "mysql/upgrade"
 
 
@@ -51,9 +52,14 @@ def cutover_ready(conn: Connection) -> bool:
 
 
 def upgrade_schema(engine: Engine) -> None:
+    migrations = (
+        (dimensions_ready, MIGRATION_015),
+        (cutover_ready, MIGRATION_016),
+        (temporary_groups_ready, MIGRATION_017),
+    )
     with engine.connect() as conn:
         verify_baseline(conn)
-        if dimensions_ready(conn) and cutover_ready(conn):
+        if all(ready(conn) for ready, _ in migrations):
             return
         database = conn.execute(text("SELECT DATABASE()")).scalar_one()
         lock_name = 'portal-schema:' + sha256(database.encode()).hexdigest()[:48]
@@ -63,7 +69,7 @@ def upgrade_schema(engine: Engine) -> None:
         if locked != 1:
             raise RuntimeError("Tempo excedido ao aguardar a migração de outro processo.")
         try:
-            for ready, migration in ((dimensions_ready, MIGRATION_015), (cutover_ready, MIGRATION_016)):
+            for ready, migration in migrations:
                 if ready(conn):
                     continue
                 sql = (MIGRATION_DIRECTORY / migration).read_text(encoding="utf-8")
@@ -77,3 +83,13 @@ def upgrade_schema(engine: Engine) -> None:
                     raise RuntimeError(f"Migração incompleta: {migration}")
         finally:
             conn.execute(text("SELECT RELEASE_LOCK(:name)"), {"name": lock_name})
+
+
+def temporary_groups_ready(conn: Connection) -> bool:
+    return bool(conn.execute(text("""
+        SELECT EXISTS(SELECT 1 FROM information_schema.COLUMNS
+            WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'rabbitmq_queues' AND COLUMN_NAME = 'temporary_regex')
+        AND EXISTS(SELECT 1 FROM information_schema.KEY_COLUMN_USAGE
+            WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'rabbitmq_queues'
+              AND COLUMN_NAME = 'temporary_group_id' AND REFERENCED_TABLE_NAME = 'rabbitmq_queues')
+    """)).scalar_one())

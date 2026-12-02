@@ -219,13 +219,22 @@ async def update_cluster(db: Session, cluster_id: int, payload: ClusterUpdate) -
 
 
 def _replace_regexes(db: Session, cluster: RabbitMQCluster, regexes: list[str]) -> None:
+    cleaned = list(dict.fromkeys(item.strip() for item in regexes if item and item.strip())) or ["^$"]
+    for pattern in cleaned:
+        if len(pattern) > 500:
+            raise HTTPException(422, 'O regex deve ter até 500 caracteres.')
+        try:
+            re.compile(pattern)
+        except re.error as exc:
+            raise HTTPException(422, f'Regex inválido: {exc}') from exc
     for item in list(cluster.temporary_queue_regexes):
         db.delete(item)
     db.flush()
 
-    cleaned = [item.strip() for item in regexes if item and item.strip()] or ["^$"]
     for index, pattern in enumerate(cleaned):
         db.add(ClusterTemporaryQueueRegex(cluster_id=cluster.id, pattern=pattern, position=index))
+    from app.services.temporary_queue_service import refresh_temporary_groups
+    refresh_temporary_groups(db, cluster.id, cleaned, _now())
 
 
 def _cluster_snapshot(cluster: RabbitMQCluster) -> dict[str, Any]:
@@ -295,10 +304,16 @@ async def discover_queues(db: Session, cluster_id: int) -> DiscoveryResult:
         raw_queues = await client.list_queues()
 
     now = _now()
+    # Serializa a materialização com edições dos regex e descobertas concorrentes.
+    db.rollback()
+    db.execute(select(RabbitMQCluster.id).where(RabbitMQCluster.id == cluster_id).with_for_update())
+    db.refresh(cluster, ['temporary_queue_regexes'])
     regexes = [item.pattern for item in cluster.temporary_queue_regexes] or ["^$"]
     existing = {
         (queue.vhost, queue.name): queue
-        for queue in db.scalars(select(RabbitMQQueue).where(RabbitMQQueue.cluster_id == cluster.id)).all()
+        for queue in db.scalars(select(RabbitMQQueue).where(
+            RabbitMQQueue.cluster_id == cluster.id, RabbitMQQueue.temporary_regex.is_(None)
+        )).all()
     }
     fetched_keys: set[tuple[str, str]] = set()
     created = updated = restored = temporary_matched = 0
@@ -370,6 +385,8 @@ async def discover_queues(db: Session, cluster_id: int) -> DiscoveryResult:
             marked_removed += 1
 
     cluster.last_discovery_at = now
+    from app.services.temporary_queue_service import refresh_temporary_groups
+    refresh_temporary_groups(db, cluster.id, regexes, now)
     result = DiscoveryResult(
         cluster_id=cluster.id,
         fetched=len(fetched_keys),
