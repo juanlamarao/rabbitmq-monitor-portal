@@ -11,6 +11,8 @@
 
 Confira no Datadog se a manutenção está ativa, se a tag corresponde aos monitores esperados e se o webhook consta na mensagem. No horário combinado, encerre a manutenção pelo formulário do cluster. O Portal cancela a manutenção pelo ID. Para voltar a silenciar o cluster, use **Habilitar manutenção**, que agenda um novo downtime sem término. A chave da organização precisa da permissão Datadog de gerenciamento de downtimes. [API de downtimes do Datadog](https://docs.datadoghq.com/api/latest/downtimes/)
 
+Para trocar a tag de um cluster existente, encerre a manutenção, salve a nova tag e aguarde a sincronização dos monitores. O Portal verifica a tag da última configuração aplicada antes de reabrir a manutenção. Se uma tentativa automática de criar a manutenção falhar em um cluster novo, o formulário mostra o estado pendente. Após corrigir o motivo da falha, use **Habilitar manutenção** para tentar novamente.
+
 ## Upgrade manual com DBeaver
 
 Selecione a conexão MySQL do Portal. Confirme o schema antes do upgrade com `SELECT DATABASE();`. Use uma conta com permissão de migração e execute os arquivos inteiros no modo **Executar script SQL**, na mesma sessão, antes de iniciar o rollout. Cada script suporta reexecução.

@@ -1,7 +1,7 @@
 """Manutenção Datadog por cluster e proteção de acionamento na migração."""
 
 from fastapi import HTTPException
-from sqlalchemy import func, select
+from sqlalchemy import func, or_, select
 from sqlalchemy.orm import Session
 
 from app.core.config import settings
@@ -64,6 +64,16 @@ def set_maintenance(db: Session, cluster_id: int, enabled: bool) -> RabbitMQClus
         return cluster
     client = _get_client(cluster.datadog_org)
     tag = maintenance_tag(cluster)
+    if enabled:
+        applied = db.scalars(select(GeneratedMonitor.last_applied_config).where(
+            GeneratedMonitor.cluster_id == cluster_id,
+            GeneratedMonitor.datadog_org_id == cluster.datadog_org_id,
+            GeneratedMonitor.provider == 'datadog',
+            GeneratedMonitor.is_active.is_(True),
+            or_(GeneratedMonitor.external_monitor_id.is_not(None), GeneratedMonitor.external_id.is_not(None)),
+        ))
+        if any(tag not in ((config or {}).get('tags') or []) for config in applied):
+            raise HTTPException(409, 'Aguarde a sincronização da tag em todos os monitores do cluster.')
     marker = f"RabbitMQ Monitor Portal cutover {settings.app_env}/{cluster.id}"
     try:
         ids = client.find_cutover_downtimes(marker, tag)

@@ -135,18 +135,16 @@ async def create_cluster(db: Session, payload: ClusterCreate) -> RabbitMQCluster
 
 
 async def update_cluster(db: Session, cluster_id: int, payload: ClusterUpdate) -> RabbitMQCluster:
+    db.execute(select(RabbitMQCluster.id).where(RabbitMQCluster.id == cluster_id).with_for_update())
     cluster = get_cluster(db, cluster_id)
     before = _cluster_snapshot(cluster)
     data = payload.model_dump(exclude_unset=True)
     if 'datadog_maintenance_tag' in data and data['datadog_maintenance_tag'] != cluster.datadog_maintenance_tag:
-        from app.models.generated_monitor import GeneratedMonitor
         tag = data['datadog_maintenance_tag']
         if tag and tag.startswith('portal_cutover:id-'):
             raise HTTPException(422, 'O prefixo portal_cutover:id- é reservado.')
-        if cluster.datadog_maintenance_requested or db.scalar(select(GeneratedMonitor.id).where(
-            GeneratedMonitor.cluster_id == cluster_id, GeneratedMonitor.is_active.is_(True)
-        ).limit(1)):
-            raise HTTPException(409, 'Defina a tag da manutenção antes de sincronizar os monitores.')
+        if cluster.datadog_maintenance_requested:
+            raise HTTPException(409, 'Encerre a manutenção antes de editar a tag.')
     if cluster.datadog_maintenance_requested and data.get('datadog_org_id', cluster.datadog_org_id) != cluster.datadog_org_id:
         raise HTTPException(409, 'Encerre a manutenção antes de trocar a organização Datadog.')
 
