@@ -7,6 +7,8 @@
 3. Cadastre o cluster com **Iniciar em manutenção no Datadog** selecionado. O Portal sugere uma tag dedicada `portal_cutover:id-<ambiente>-<id>`. Para personalizar, use `portal_cutover:<identificador>` antes da sincronização. A chave segue separada das dimensões das métricas. O Portal confirma a manutenção antes de publicar os monitores do cluster.
 4. Durante o cadastro das configurações das filas, marque os vínculos importados do Zabbix. O SRE OPS é habilitado nesses monitores mesmo quando a configuração geral da fila está desabilitada. Para removê-lo de um vínculo migrado, habilite e sincronize um monitor personalizado na mesma fila e organização. A configuração da fila continua aplicável aos monitores comuns.
 
+Se Jornada, Serviço, Owner ou Descrição ainda estiverem em preenchimento, o vínculo importado consegue gerar a menção do SRE OPS com o webhook configurado. Valide o payload no receptor com dados incompletos antes da promoção. Para o acionamento normal configurado na fila, o Portal exige esses quatro campos.
+
 ## Chaveamento
 
 Confira no Datadog se a manutenção está ativa, se a tag corresponde aos monitores esperados e se o webhook consta na mensagem. No horário combinado, encerre a manutenção pelo formulário do cluster. O Portal cancela a manutenção pelo ID. Para voltar a silenciar o cluster, use **Habilitar manutenção**, que agenda um novo downtime sem término. A chave da organização precisa da permissão Datadog de gerenciamento de downtimes. [API de downtimes do Datadog](https://docs.datadoghq.com/api/latest/downtimes/)

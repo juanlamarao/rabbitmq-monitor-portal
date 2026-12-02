@@ -70,3 +70,5 @@ O conteúdo do pacote pode ocupar diretamente a raiz do repositório do BTG. O A
 - [API e permissões](docs/api.md)
 - [Banco de dados e evolução do schema](docs/database.md)
 - [Chaveamento do Zabbix para o Datadog e scripts SQL](docs/zabbix-cutover.md)
+- [Checklist de homologação](docs/homologacao-v0.5.6.11.md)
+- [Cadastro em massa de clusters RabbitMQ](docs/importacao-clusters.md)
