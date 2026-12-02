@@ -2,6 +2,10 @@
 
 import argparse
 from pathlib import Path
+import re
+
+
+FRONTEND_VARIANT = re.compile(r'(?m)^( +)- name: FRONTEND_VARIANT\n( +)value: (\S+)[ \t]*$')
 
 
 def main():
@@ -23,13 +27,25 @@ def main():
         parser.exit(1, "SQL vazio ou em conflito com o delimitador do shell.\n")
     body = "\n".join(indent + line if line else "" for line in sql.splitlines())
     expected = prefix + opening + body + "\n" + closing + suffix
+    if len(FRONTEND_VARIANT.findall(expected)) != 1:
+        parser.exit(1, "O manifesto DEV deve definir uma FRONTEND_VARIANT.\n")
+
     for environment in ("dev", "uat", "prod"):
         path = directory / f"kubernetes.{environment}.yaml"
-        if path.is_file() and path.read_text(encoding="utf-8") == expected:
+        current = path.read_text(encoding="utf-8") if path.is_file() else ""
+        variant_entry = FRONTEND_VARIANT.search(current)
+        variant = variant_entry.group(3).strip("\"'") if variant_entry else "classic"
+        if variant not in ("classic", "modern"):
+            parser.exit(1, f"FRONTEND_VARIANT inválida em {path.name}.\n")
+        rendered = FRONTEND_VARIANT.sub(
+            lambda match: f'{match[1]}- name: FRONTEND_VARIANT\n{match[2]}value: "{variant}"',
+            expected,
+        )
+        if current == rendered:
             continue
         if args.check:
             parser.exit(1, f"Manifesto desatualizado: {path.name}\n")
-        path.write_text(expected, encoding="utf-8", newline="\n")
+        path.write_text(rendered, encoding="utf-8", newline="\n")
 
 
 if __name__ == "__main__":

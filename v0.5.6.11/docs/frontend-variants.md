@@ -22,13 +22,21 @@ Use `classic` para iniciar com a interface original. Reinicie o Vite para aplica
 
 ## Docker Compose local
 
-Na raiz da versão, com o laboratório já configurado, reconstrua apenas o serviço de frontend.
+Na raiz da versão, com o laboratório já configurado e a imagem preparada, recrie apenas o contêiner de frontend.
 
 ```powershell
 $env:FRONTEND_VARIANT = 'modern'
-docker compose --env-file k8s/local/.env.local -f k8s/local/compose.yaml -p portal-v05611 up -d --build --no-deps rabbitmq-monitor-frontend
+docker compose --env-file k8s/local/.env.local -f k8s/local/compose.yaml -p portal-v05611 up -d --no-build --no-deps rabbitmq-monitor-frontend
 ```
 
 ## Azure DevOps e EKS
 
-No build de `Dockerfile_frontend`, passe `--build-arg FRONTEND_VARIANT=modern` para selecionar a nova interface. Publique uma tag de imagem por variante conforme a convenção corporativa e aponte `ImageName1` para a imagem desejada no estágio. Uma imagem Nginx já construída contém a variante selecionada no build. A troca no EKS é feita pela referência da imagem do frontend. [Deploy no Azure DevOps](../AZURE_DEVOPS_DEPLOY.md)
+A pipeline usa `Dockerfile_frontend` para construir uma única imagem com as duas interfaces e segue resolvendo `ImageName1` como de costume. No manifesto de DEV, UAT ou PROD, defina `FRONTEND_VARIANT` no contêiner `frontend`. Por exemplo, para testar a interface moderna apenas em DEV, altere `k8s/kubernetes.dev.yaml`.
+
+```yaml
+env:
+- name: FRONTEND_VARIANT
+  value: "modern"
+```
+
+O Nginx seleciona a interface quando o contêiner inicia. Alterar a variável no Deployment gera um rollout com a mesma imagem. Se a variável estiver ausente, a imagem usa `classic`. Se o valor for inválido, o contêiner informa o erro e evita iniciar com a interface errada. A sincronização dos manifestos preserva a escolha de cada ambiente. [Deploy no Azure DevOps](../AZURE_DEVOPS_DEPLOY.md)

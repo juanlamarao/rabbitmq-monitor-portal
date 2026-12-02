@@ -1471,6 +1471,9 @@ spec:
       - name: frontend
         image: ImageName1
         imagePullPolicy: Always
+        env:
+        - name: FRONTEND_VARIANT
+          value: "classic"
         ports:
         - name: http
           containerPort: 80

@@ -43,7 +43,7 @@ Para começar a usar o inventário, cadastre um cluster com o host `rabbitmq`, a
 
 ## Interfaces do Portal
 
-`FRONTEND_VARIANT=classic` seleciona a interface padrão e `FRONTEND_VARIANT=modern` seleciona a interface baseada no Design System v0.2 com identidade do BTG. As duas usam as mesmas funcionalidades, rotas, autenticação, permissões e APIs. A escolha acontece no build da imagem ou na inicialização do Vite para desenvolvimento. [Seleção da interface](docs/frontend-variants.md)
+`FRONTEND_VARIANT=classic` seleciona a interface padrão e `FRONTEND_VARIANT=modern` seleciona a interface baseada no Design System v0.2 com identidade do BTG. As duas usam as mesmas funcionalidades, rotas, autenticação, permissões e APIs. A mesma imagem serve qualquer variante conforme a configuração do contêiner. No desenvolvimento direto, o Vite também lê a variável ao iniciar. [Seleção da interface](docs/frontend-variants.md)
 
 ## Deploy corporativo
 

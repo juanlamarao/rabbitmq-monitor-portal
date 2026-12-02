@@ -7,7 +7,7 @@ Use o **conteúdo da versão** como raiz do checkout corporativo. Configure o co
 | `ImageName1` | `Dockerfile_frontend` | Nginx, interface e proxy da API |
 | `ImageName2` | `Dockerfile_backend` | API, worker, scheduler, dispatcher, reconciliador, CronJob e verificação do schema |
 
-O Dockerfile do frontend aceita `--build-arg FRONTEND_VARIANT=modern`. O build usa `classic` por padrão. [Seleção da interface](docs/frontend-variants.md)
+O Dockerfile do frontend inclui as duas interfaces na mesma imagem. O contêiner escolhe a variante pela variável `FRONTEND_VARIANT` do Deployment e usa `classic` por padrão. [Seleção da interface](docs/frontend-variants.md)
 
 ## Imagens e variáveis de ambiente
 
@@ -32,7 +32,7 @@ Cada exemplo lista os nomes de Library usados pelo manifesto. Configure namespac
 
 ## Bootstrap e upgrade do MySQL
 
-Para volumes novos, o initContainer `prepare-schema` usa a imagem MySQL da Library e grava o SQL completo no volume de inicialização. O entrypoint do MySQL o executa quando cria o diretório de dados. Para editar o schema, altere `backend/mysql/init/001_schema.sql`. Para editar recursos comuns, altere `k8s/kubernetes.dev.yaml`. Em ambos os casos, execute `python k8s/sync_manifests.py` e revise o diff dos três arquivos. As diferenças de ambiente ficam nas Libraries.
+Para volumes novos, o initContainer `prepare-schema` usa a imagem MySQL da Library e grava o SQL completo no volume de inicialização. O entrypoint do MySQL o executa quando cria o diretório de dados. Para editar o schema, altere `backend/mysql/init/001_schema.sql`. Para editar recursos comuns, altere `k8s/kubernetes.dev.yaml`. Em ambos os casos, execute `python k8s/sync_manifests.py` e revise o diff dos três arquivos. As Libraries fornecem os valores de deploy de cada ambiente, e a seleção do frontend fica no manifesto do estágio.
 
 O initContainer `wait-mysql-schema` verifica e aplica automaticamente as migrações 015 a 017 em bancos com a base da v0.5.6.9 ou posterior. Um lock MySQL serializa o upgrade entre pods. Faça backup antes de atualizar um ambiente. A conta usada no upgrade precisa de permissões de `ALTER`, `INDEX`, `REFERENCES`, `SELECT` e `UPDATE` nas tabelas envolvidas. Com uma conta limitada ao runtime, execute os [scripts para DBeaver](docs/zabbix-cutover.md#upgrade-manual-com-dbeaver) antes do rollout. Bancos anteriores à v0.5.6.9 precisam primeiro das migrações históricas correspondentes.
 

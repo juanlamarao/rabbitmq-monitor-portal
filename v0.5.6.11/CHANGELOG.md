@@ -12,7 +12,7 @@ Entradas em ordem decrescente. As notas do projeto e os READMEs das versões ant
 - Adicionou o fluxo de manutenção do Datadog por tag e a origem Zabbix por vínculo de template, com a regra de substituição do acionamento SRE OPS.
 - Adicionou o upgrade automático do MySQL e o script 016 para o fluxo de chaveamento.
 - Agrupou filas temporárias por regex, com um monitor editável por grupo e lista de membros por vhost. A migração 017 adiciona os campos do agrupamento. A tela de login usa `branding/logo.svg`.
-- Adicionou a interface alternativa `modern`, baseada no Design System v0.2, com tema, navegação e login próprios. O build mantém `classic` como padrão.
+- Adicionou a interface alternativa `modern`, baseada no Design System v0.2, com tema, navegação e login próprios. A imagem contém as duas interfaces e o contêiner usa `FRONTEND_VARIANT` para selecionar a variante em runtime, com `classic` como padrão.
 
 ## v0.5.6.10
 
