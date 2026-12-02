@@ -7,6 +7,8 @@ Use o **conteúdo da versão** como raiz do checkout corporativo. Configure o co
 | `ImageName1` | `Dockerfile_frontend` | Nginx, interface e proxy da API |
 | `ImageName2` | `Dockerfile_backend` | API, worker, scheduler, dispatcher, reconciliador, CronJob e verificação do schema |
 
+O Dockerfile do frontend aceita `--build-arg FRONTEND_VARIANT=modern`. O build usa `classic` por padrão. [Seleção da interface](docs/frontend-variants.md)
+
 ## Imagens e variáveis de ambiente
 
 Construa as duas imagens e publique-as em `registry.pactual.net/<imagem>` com tag imutável ou digest. Substitua cada marcador pelo endereço completo uma única vez. As imagens base usam o mesmo registry por padrão. Os argumentos `PYTHON_IMAGE`, `NODE_IMAGE` e `NGINX_IMAGE` permitem indicar o caminho completo do espelho aprovado pelo BTG. O laboratório local usa esses argumentos para obter as bases públicas.

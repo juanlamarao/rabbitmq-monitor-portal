@@ -1,7 +1,8 @@
 import { Alert, Box, CircularProgress, CssBaseline, ThemeProvider, createTheme } from '@mui/material';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { useEffect, useMemo, useState } from 'react';
-import type { ReactNode } from 'react';
+import type { ComponentProps, ComponentType, ReactNode } from 'react';
+import type { Theme } from '@mui/material';
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
 import AppLayout from './components/AppLayout';
 import AdminPage from './pages/AdminPage';
@@ -50,7 +51,13 @@ const theme=createTheme({
   },
 });
 
-export default function App(){
+interface AppProps {
+  visualTheme?: Theme;
+  Layout?: ComponentType<ComponentProps<typeof AppLayout>>;
+  Login?: ComponentType<ComponentProps<typeof LoginPage>>;
+}
+
+export default function App({ visualTheme = theme, Layout = AppLayout, Login = LoginPage }: AppProps){
   const [session,setSession]=useState<PortalSession|null>(null);
   const [loading,setLoading]=useState(true);
   const [authError,setAuthError]=useState('');
@@ -76,18 +83,18 @@ export default function App(){
   const admin=Boolean(session?.is_admin);
   const protectedPage=(element:ReactNode)=>admin?element:<Navigate to="/" replace/>;
   return <QueryClientProvider client={queryClient}>
-    <ThemeProvider theme={theme}><CssBaseline/>
+    <ThemeProvider theme={visualTheme}><CssBaseline/>
       <AppearanceContext.Provider value={appearanceStore}>
         <BrowserRouter><Routes>
-          <Route path="/public/queue-reference" element={<PublicQueueReferencePage/>}/>
-          <Route path="/login" element={session?<Navigate to="/" replace/>:<LoginPage onLogin={reloadSession}/>}/>
+          <Route path="/public/queue-reference" element={<PublicQueueReferencePage visualTheme={visualTheme === theme ? undefined : visualTheme}/>}/>
+          <Route path="/login" element={session?<Navigate to="/" replace/>:<Login onLogin={reloadSession}/>}/>
           <Route path="*" element={loading?<Box sx={{height:'90vh',display:'grid',placeItems:'center'}}><CircularProgress/></Box>
             :authError?<Alert severity="error">{authError}</Alert>
-            :!session?<LoginPage onLogin={reloadSession}/>
+            :!session?<Login onLogin={reloadSession}/>
             :<AuthContext.Provider value={session}>
-              <AppLayout session={session} onLogout={async()=>{await apiRequest('/auth/logout',{method:'POST'});queryClient.clear();setSession(null);}}>
+              <Layout session={session} onLogout={async()=>{await apiRequest('/auth/logout',{method:'POST'});queryClient.clear();setSession(null);}}>
                 <Routes>
-                  <Route path="/" element={appearance.layout==='workspace'?<WorkspaceHomePage/>:<DashboardPage/>}/>
+                  <Route path="/" element={appearance.layout==='workspace'?<WorkspaceHomePage compactVisual={visualTheme !== theme}/>:<DashboardPage/>}/>
                   <Route path="/dashboard" element={<DashboardPage/>}/>
                   <Route path="/clusters" element={<ClustersPage/>}/>
                   <Route path="/clusters/new" element={session?.is_admin || session?.is_observability ? <ClusterFormPage/> : <Navigate to="/clusters" replace/>}/>
@@ -106,9 +113,9 @@ export default function App(){
                   <Route path="/admin/access" element={protectedPage(<AccessGroupsPage/>)}/>
                   <Route path="/admin/datadog-sync" element={protectedPage(<DatadogSyncPage/>)}/>
                   <Route path="/admin/datadog-reconcile" element={protectedPage(<DatadogReconciliationPage/>)}/>
-                  <Route path="/admin/appearance" element={protectedPage(<AppearancePage/>)}/>
+                  <Route path="/admin/appearance" element={protectedPage(<AppearancePage browserTheme={visualTheme !== theme}/>)}/>
                 </Routes>
-              </AppLayout>
+              </Layout>
             </AuthContext.Provider>}/>
         </Routes></BrowserRouter>
       </AppearanceContext.Provider>

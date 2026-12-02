@@ -11,8 +11,9 @@ RUN npm_config_strict_ssl="$NPM_STRICT_SSL" npm install
 COPY frontend/src/ ./src/
 COPY frontend/public/ ./public/
 ARG VITE_API_BASE_URL=/api
+ARG FRONTEND_VARIANT=classic
 ENV VITE_API_BASE_URL=${VITE_API_BASE_URL}
-RUN npm run build
+RUN FRONTEND_VARIANT="$FRONTEND_VARIANT" npm run build
 
 FROM ${NGINX_IMAGE}
 COPY frontend/nginx.k8s.conf /etc/nginx/conf.d/default.conf

@@ -41,6 +41,10 @@ Abra o portal em `http://localhost:3000`. O laboratório usa OpenLDAP e RabbitMQ
 
 Para começar a usar o inventário, cadastre um cluster com o host `rabbitmq`, a porta `15672` e as credenciais RabbitMQ criadas no arquivo de ambiente local. Teste a conexão, execute a descoberta e abra a lista de filas. [Guia de operação](docs/operations.md)
 
+## Interfaces do Portal
+
+`FRONTEND_VARIANT=classic` seleciona a interface padrão e `FRONTEND_VARIANT=modern` seleciona a interface baseada no Design System v0.2 com identidade do BTG. As duas usam as mesmas funcionalidades, rotas, autenticação, permissões e APIs. A escolha acontece no build da imagem ou na inicialização do Vite para desenvolvimento. [Seleção da interface](docs/frontend-variants.md)
+
 ## Deploy corporativo
 
 O conteúdo do pacote pode ocupar diretamente a raiz do repositório do BTG. O Azure DevOps constrói as imagens de frontend e backend, resolve as variáveis do ambiente e aplica o manifesto correspondente no EKS. O guia de deploy detalha as Libraries, o bootstrap do MySQL e as verificações para promover entre DEV, UAT e PROD. [Deploy no Azure DevOps](AZURE_DEVOPS_DEPLOY.md)

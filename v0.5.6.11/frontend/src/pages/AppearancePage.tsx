@@ -16,7 +16,7 @@ function LayoutPreview({type}:{type:'corporate'|'workspace'}){
   </Box>;
 }
 
-export default function AppearancePage(){
+export default function AppearancePage({ browserTheme = false }: { browserTheme?: boolean }){
   const {appearance,saveAppearance}=useAppearance();
   const [draft,setDraft]=useState<AppearanceSettings>(appearance);
   const [saving,setSaving]=useState(false);
@@ -46,7 +46,9 @@ export default function AppearancePage(){
     </RadioGroup>
     <Card><CardContent sx={{p:3}}>
       <Stack spacing={2}>
-        <Stack direction="row" justifyContent="space-between" alignItems="center"><Box><Typography fontWeight={800}>Paleta de cores</Typography><Typography variant="body2" color="text.secondary">BTG Light · azul e branco</Typography></Box><Stack direction="row" spacing={.8}>{['#082B5D','#0756AE','#EAF3FF','#FFFFFF'].map(c=><Box key={c} sx={{width:25,height:25,bgcolor:c,borderRadius:'50%',border:'1px solid #DCE6F0'}}/>)}</Stack></Stack>
+        {browserTheme ?
+          <Box><Typography fontWeight={800}>Tema</Typography><Typography variant="body2" color="text.secondary">Cada usuário pode escolher o tema no menu da conta.</Typography></Box> :
+          <Stack direction="row" justifyContent="space-between" alignItems="center"><Box><Typography fontWeight={800}>Paleta de cores</Typography><Typography variant="body2" color="text.secondary">BTG Light · azul e branco</Typography></Box><Stack direction="row" spacing={.8}>{['#082B5D','#0756AE','#EAF3FF','#FFFFFF'].map(c=><Box key={c} sx={{width:25,height:25,bgcolor:c,borderRadius:'50%',border:'1px solid #DCE6F0'}}/>)}</Stack></Stack>}
         <Box sx={{borderTop:'1px solid #EAF0F6'}}/>
         <FormControlLabel control={<Switch checked={draft.login_particles} onChange={(_,enabled)=>setDraft(d=>({...d,login_particles:enabled}))}/>} label={<Box><Typography fontWeight={750}>Partículas na tela de login</Typography><Typography variant="body2" color="text.secondary">Animação sutil, respeitando movimento reduzido.</Typography></Box>}/>
       </Stack>

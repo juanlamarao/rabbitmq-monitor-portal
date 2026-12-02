@@ -174,7 +174,7 @@ function PublicQueueReferenceContent() {
   );
 }
 
-export default function PublicQueueReferencePage() {
+export default function PublicQueueReferencePage({ visualTheme }: { visualTheme?: ReturnType<typeof createTheme> }) {
   const theme = createTheme({
     palette: {
       mode: 'light',
@@ -187,10 +187,10 @@ export default function PublicQueueReferencePage() {
     },
   });
   return (
-    <ThemeProvider theme={theme}>
+    <ThemeProvider theme={visualTheme ?? theme}>
       <CssBaseline />
       <PublicQueueReferenceContent />
-      <Box component="footer" sx={{ textAlign: 'center', color: '#91A4BB', fontSize: 12, py: 4 }}>Observability Platform</Box>
+      {!visualTheme && <Box component="footer" sx={{ textAlign: 'center', color: '#91A4BB', fontSize: 12, py: 4 }}>Observability Platform</Box>}
     </ThemeProvider>
   );
 }

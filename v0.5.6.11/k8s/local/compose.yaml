@@ -175,7 +175,13 @@ services:
       rabbitmq-monitor-api: {condition: service_healthy}
 
   rabbitmq-monitor-frontend:
-    build: {context: ../.., dockerfile: Dockerfile_frontend, args: {NODE_IMAGE: "node:22-alpine", NGINX_IMAGE: "nginx:1.27-alpine"}}
+    build:
+      context: ../..
+      dockerfile: Dockerfile_frontend
+      args:
+        NODE_IMAGE: "node:22-alpine"
+        NGINX_IMAGE: "nginx:1.27-alpine"
+        FRONTEND_VARIANT: ${FRONTEND_VARIANT:-classic}
     restart: unless-stopped
     ports: ["127.0.0.1:3000:80"]
     depends_on:
