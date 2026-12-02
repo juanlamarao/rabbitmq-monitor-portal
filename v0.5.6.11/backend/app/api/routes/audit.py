@@ -1,17 +1,28 @@
 from datetime import date, datetime, time, timedelta
-from fastapi import APIRouter, Depends, Query
-from sqlalchemy import or_, select
+from fastapi import APIRouter, Depends, Query, Request
+from sqlalchemy import String, and_, cast, or_, select
 from sqlalchemy.orm import Session
 
 from app.core.database import get_db
 from app.models.audit_log import AuditLog
+from app.models.component import RabbitMQQueue
 from app.schemas.common import AuditLogRead
 
 router = APIRouter()
 
+def cluster_audit_scope(scope: set[int] | None):
+    if scope is None:
+        return True
+    queue_ids = select(cast(RabbitMQQueue.id, String)).where(RabbitMQQueue.cluster_id.in_(scope))
+    return or_(
+        and_(AuditLog.entity_type == 'cluster', AuditLog.entity_id.in_([str(i) for i in scope])),
+        and_(AuditLog.entity_type == 'queue', AuditLog.entity_id.in_(queue_ids)),
+    )
+
 
 @router.get("", response_model=list[AuditLogRead])
 def list_audit_logs(
+    request: Request,
     limit: int = Query(default=200, ge=1, le=500),
     q: str | None = Query(default=None, max_length=200),
     entity_type: str | None = Query(default=None, max_length=80),
@@ -21,7 +32,7 @@ def list_audit_logs(
     date_to: date | None = None,
     db: Session = Depends(get_db),
 ):
-    statement = select(AuditLog)
+    statement = select(AuditLog).where(cluster_audit_scope(request.state.readable_clusters))
     if q and q.strip():
         term = f"%{q.strip()}%"
         statement = statement.where(or_(

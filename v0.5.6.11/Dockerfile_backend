@@ -13,6 +13,7 @@ COPY backend/requirements.txt .
 ARG PIP_TRUSTED_HOST="pypi.org pypi.python.org files.pythonhosted.org"
 RUN PIP_TRUSTED_HOST="$PIP_TRUSTED_HOST" python -m pip install --no-cache-dir -i https://pypi.org/simple -r requirements.txt
 COPY backend/app/ /app/app/
+COPY backend/mysql/upgrade/ /app/mysql/upgrade/
 RUN useradd --system --uid 10001 --home-dir /app portal \
     && chown -R portal:portal /app
 USER 10001

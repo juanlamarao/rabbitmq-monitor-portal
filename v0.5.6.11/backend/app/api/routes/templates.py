@@ -1,4 +1,4 @@
-from fastapi import APIRouter, Depends, Response, status
+from fastapi import APIRouter, Depends, Request, Response, status
 from sqlalchemy.orm import Session
 
 from app.core.database import get_db
@@ -67,8 +67,8 @@ def route_delete_template(template_id: int, db: Session = Depends(get_db)):
 
 
 @router.get("/{template_id}/usage", response_model=TemplateUsageRead)
-def route_get_template_usage(template_id: int, db: Session = Depends(get_db)):
-    return get_template_usage(db, template_id)
+def route_get_template_usage(template_id: int, request: Request, db: Session = Depends(get_db)):
+    return get_template_usage(db, template_id, cluster_ids=request.state.readable_clusters)
 
 
 @router.post("/{template_id}/impact", response_model=TemplateImpactRead)

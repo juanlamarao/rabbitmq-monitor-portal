@@ -41,6 +41,8 @@ class QueueMonitorTemplate(Base):
     queue_id: Mapped[int] = mapped_column(ForeignKey("rabbitmq_queues.id", ondelete="CASCADE"), nullable=False)
     template_id: Mapped[int] = mapped_column(ForeignKey("monitor_templates.id", ondelete="CASCADE"), nullable=False)
     enabled: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
+    imported_from_zabbix: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
+    migration_sre_ops_disabled: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
     overrides: Mapped[dict | None] = mapped_column(JSON, nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime, server_default=func.now(), nullable=False)
     updated_at: Mapped[datetime] = mapped_column(DateTime, server_default=func.now(), onupdate=func.now(), nullable=False)

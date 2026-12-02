@@ -9,6 +9,7 @@ from app.core.bootstrap import seed_initial_data
 from app.core.middleware import authorization_middleware
 from app.core.config import settings
 from app.core.database import Base, SessionLocal, engine
+from app.core.schema_upgrade import upgrade_schema
 
 app = FastAPI(
     title="RabbitMQ Monitor Portal API",
@@ -32,6 +33,7 @@ def on_startup():
     # Mantemos create_all para facilitar desenvolvimento local quando o volume já existe sem schema.
     if settings.auto_db_bootstrap:
         Base.metadata.create_all(bind=engine)
+        upgrade_schema(engine)
         with SessionLocal() as db:
             seed_initial_data(db)
     # First sync when Redis has no cached directory; does not block pod readiness.

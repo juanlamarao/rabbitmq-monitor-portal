@@ -1,4 +1,7 @@
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, HTTPException, Request
+from pydantic import BaseModel
+from starlette.concurrency import run_in_threadpool
+from app.services.cutover_service import set_maintenance
 from sqlalchemy.orm import Session
 
 from app.core.database import get_db
@@ -17,13 +20,34 @@ router = APIRouter()
 
 
 @router.get("", response_model=list[ClusterRead])
-def route_list_clusters(db: Session = Depends(get_db)):
-    return list_clusters(db)
+def route_list_clusters(request: Request, db: Session = Depends(get_db)):
+    return list_clusters(db, cluster_ids=request.state.readable_clusters)
 
 
 @router.post("", response_model=ClusterRead, status_code=201)
 async def route_create_cluster(payload: ClusterCreate, db: Session = Depends(get_db)):
-    return await create_cluster(db, payload)
+    if payload.datadog_maintenance_tag and payload.datadog_maintenance_tag.startswith('portal_cutover:id-'):
+        raise HTTPException(422, 'O prefixo portal_cutover:id- é reservado.')
+    cluster = await create_cluster(db, payload)
+    if cluster.datadog_maintenance_requested:
+        cluster_id = cluster.id
+        try:
+            return await run_in_threadpool(set_maintenance, db, cluster_id, True)
+        except HTTPException as exc:
+            if exc.status_code != 502:
+                raise
+            db.rollback()
+            return get_cluster(db, cluster_id)
+    return cluster
+
+
+class MaintenanceRequest(BaseModel):
+    enabled: bool
+
+
+@router.put("/{cluster_id}/maintenance", response_model=ClusterRead)
+def route_maintenance(cluster_id: int, payload: MaintenanceRequest, db: Session = Depends(get_db)):
+    return set_maintenance(db, cluster_id, payload.enabled)
 
 
 @router.get("/{cluster_id}", response_model=ClusterRead)

@@ -132,6 +132,11 @@ services:
       ldap: {condition: service_healthy}
       rabbitmq: {condition: service_healthy}
     ports: ["127.0.0.1:8000:8000"]
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://127.0.0.1:8000/health"]
+      interval: 5s
+      timeout: 3s
+      retries: 30
 
   rabbitmq-monitor-worker:
     build: {context: ../.., dockerfile: Dockerfile_backend, args: {PYTHON_IMAGE: "python:3.12-slim"}}
@@ -140,7 +145,7 @@ services:
     env_file: .env.local
     environment: *api_env
     depends_on:
-      rabbitmq-monitor-api: {condition: service_started}
+      rabbitmq-monitor-api: {condition: service_healthy}
 
   rabbitmq-monitor-sync-dispatcher:
     build: {context: ../.., dockerfile: Dockerfile_backend, args: {PYTHON_IMAGE: "python:3.12-slim"}}
@@ -149,7 +154,7 @@ services:
     env_file: .env.local
     environment: *api_env
     depends_on:
-      rabbitmq-monitor-api: {condition: service_started}
+      rabbitmq-monitor-api: {condition: service_healthy}
 
   rabbitmq-monitor-reconciler:
     build: {context: ../.., dockerfile: Dockerfile_backend, args: {PYTHON_IMAGE: "python:3.12-slim"}}
@@ -158,7 +163,7 @@ services:
     env_file: .env.local
     environment: *api_env
     depends_on:
-      rabbitmq-monitor-api: {condition: service_started}
+      rabbitmq-monitor-api: {condition: service_healthy}
 
   rabbitmq-monitor-scheduler:
     build: {context: ../.., dockerfile: Dockerfile_backend, args: {PYTHON_IMAGE: "python:3.12-slim"}}
@@ -167,7 +172,7 @@ services:
     env_file: .env.local
     environment: *api_env
     depends_on:
-      rabbitmq-monitor-api: {condition: service_started}
+      rabbitmq-monitor-api: {condition: service_healthy}
 
   rabbitmq-monitor-frontend:
     build: {context: ../.., dockerfile: Dockerfile_frontend, args: {NODE_IMAGE: "node:22-alpine", NGINX_IMAGE: "nginx:1.27-alpine"}}

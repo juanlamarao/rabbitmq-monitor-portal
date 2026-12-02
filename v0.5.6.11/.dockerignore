@@ -8,5 +8,5 @@
 **/build
 k8s
 img
-backend/mysql
+backend/mysql/init
 *.md

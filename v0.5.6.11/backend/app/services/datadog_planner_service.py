@@ -322,6 +322,7 @@ def build_datadog_plan(
     }
 
     from app.services.webhook_service import current_templates, render_webhook_actions, vicci_monitor_tags
+    from app.services.cutover_service import has_synced_replacement, maintenance_tag
     webhook_templates = current_templates(db)
     buckets: list[DatadogPlanBucket] = []
     templates_without_query = set()
@@ -358,7 +359,13 @@ def build_datadog_plan(
         # O marcador pode ser colocado em QUALQUER posição do corpo, inclusive
         # somente dentro de {{#is_alert}}. Legados sem marcador recebem fallback
         # restrito a alertas para NÃO acionar em recovery.
-        action_text = render_webhook_actions(db, queue, templates=webhook_templates)
+        migration_sre_ops = binding.imported_from_zabbix and (
+            not binding.migration_sre_ops_disabled or not has_synced_replacement(db, binding, org.id)
+        )
+        action_text = render_webhook_actions(
+            db, queue, templates=webhook_templates,
+            sre_ops_override=migration_sre_ops if binding.imported_from_zabbix else None,
+        )
         marker = template.datadog_actions_placeholder or '[[acionamentos]]'
         if marker in message:
             message = message.replace(marker, action_text)
@@ -374,11 +381,13 @@ def build_datadog_plan(
         # Identificador estável: permite recuperar o ID caso o registro local perca
         # a referência do monitor remoto. Reservado à governança do Portal.
         unique_tag = f"portal_binding_id:{binding.id}"
-        tags = [t for t in tags if not t.startswith(('portal_binding_id:', 'portal_instance:'))]
-        tags.extend([unique_tag, f'portal_instance:{settings.app_env}', 'managed_by:rabbitmq-monitor-portal'])
+        tags = [t for t in tags if not t.startswith(('portal_binding_id:', 'portal_instance:', 'portal_cutover:'))]
+        tags.extend([unique_tag, f'portal_instance:{settings.app_env}', 'managed_by:rabbitmq-monitor-portal', maintenance_tag(cluster)])
         tags = list(dict.fromkeys(tags))
         options = template.datadog_options or {}
         errors: list[str] = []
+        if migration_sre_ops and not getattr(webhook_templates.get('sre_ops'), 'url', None):
+            errors.append("Configure a URL do webhook SRE OPS antes de publicar monitores migrados.")
         warnings: list[str] = list(query_warnings)
 
         if not template.datadog_query_template:

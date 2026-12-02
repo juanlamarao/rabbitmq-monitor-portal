@@ -1,6 +1,6 @@
 # Banco de dados
 
-O Portal usa MySQL 8.4. O [schema inicial](../backend/mysql/init/001_schema.sql) contém as 21 tabelas da aplicação e seus dados iniciais. A v0.5.6.11 usa o schema da v0.5.6.10.
+O Portal usa MySQL 8.4. O [schema inicial](../backend/mysql/init/001_schema.sql) contém as 21 tabelas da aplicação e seus dados iniciais, incluindo as colunas para acesso por cluster e chaveamento Datadog.
 
 | Dados | Tabelas |
 | --- | --- |
@@ -18,4 +18,4 @@ Os vínculos de templates guardam os ajustes por fila. Campos sem substituição
 
 No Compose, o schema é montado no diretório de inicialização do MySQL. No EKS, o initContainer grava uma cópia do SQL que está embutido no manifesto. O entrypoint carrega esse SQL quando o diretório de dados está vazio. Para alterar a fonte, edite o SQL em `backend/mysql/init/`, execute `python k8s/sync_manifests.py` e revise o diff dos três manifestos.
 
-Para um banco existente, confira a versão do schema e faça backup antes do upgrade. O SQL de bootstrap contém `CREATE TABLE IF NOT EXISTS` e é insuficiente para acrescentar colunas em tabelas já criadas. O guia de deploy descreve como identificar a necessidade da [migração 015](../backend/mysql/upgrade/015_v0_5_6_10_cluster_extra_dimensions.sql). Bancos anteriores à v0.5.6.9 precisam das migrações correspondentes à versão de origem, disponíveis nos pacotes históricos. [Procedimento de upgrade](../AZURE_DEVOPS_DEPLOY.md)
+Para um banco existente, confira a versão do schema e faça backup antes do upgrade. O SQL de bootstrap contém `CREATE TABLE IF NOT EXISTS` e é insuficiente para acrescentar colunas em tabelas já criadas. O upgrade usa os scripts 015 e 016, aplicados pelo initContainer no EKS ou manualmente no DBeaver. Bancos anteriores à v0.5.6.9 precisam das migrações correspondentes à versão de origem, disponíveis nos pacotes históricos. [Procedimento de upgrade](../AZURE_DEVOPS_DEPLOY.md)

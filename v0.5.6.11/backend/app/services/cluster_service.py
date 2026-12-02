@@ -30,8 +30,10 @@ def _cluster_options():
     ]
 
 
-def list_clusters(db: Session) -> list[RabbitMQCluster]:
+def list_clusters(db: Session, *, cluster_ids: set[int] | None = None) -> list[RabbitMQCluster]:
     stmt = select(RabbitMQCluster).options(*_cluster_options()).order_by(RabbitMQCluster.name)
+    if cluster_ids is not None:
+        stmt = stmt.where(RabbitMQCluster.id.in_(cluster_ids))
     return list(db.scalars(stmt).all())
 
 
@@ -96,6 +98,8 @@ async def create_cluster(db: Session, payload: ClusterCreate) -> RabbitMQCluster
         api_password_encrypted=encrypt_secret(payload.api_password) or "",
         sre_group_id=payload.sre_group_id,
         datadog_org_id=payload.datadog_org_id,
+        datadog_maintenance_tag=payload.datadog_maintenance_tag,
+        datadog_maintenance_requested=bool(payload.datadog_org_id and payload.datadog_maintenance_requested),
         datadog_integration_type=payload.datadog_integration_type,
         datadog_cluster_tag_value=payload.datadog_cluster_tag_value or payload.name,
         datadog_cluster_tag_key=payload.datadog_cluster_tag_key,
@@ -134,6 +138,17 @@ async def update_cluster(db: Session, cluster_id: int, payload: ClusterUpdate) -
     cluster = get_cluster(db, cluster_id)
     before = _cluster_snapshot(cluster)
     data = payload.model_dump(exclude_unset=True)
+    if 'datadog_maintenance_tag' in data and data['datadog_maintenance_tag'] != cluster.datadog_maintenance_tag:
+        from app.models.generated_monitor import GeneratedMonitor
+        tag = data['datadog_maintenance_tag']
+        if tag and tag.startswith('portal_cutover:id-'):
+            raise HTTPException(422, 'O prefixo portal_cutover:id- é reservado.')
+        if cluster.datadog_maintenance_requested or db.scalar(select(GeneratedMonitor.id).where(
+            GeneratedMonitor.cluster_id == cluster_id, GeneratedMonitor.is_active.is_(True)
+        ).limit(1)):
+            raise HTTPException(409, 'Defina a tag da manutenção antes de sincronizar os monitores.')
+    if cluster.datadog_maintenance_requested and data.get('datadog_org_id', cluster.datadog_org_id) != cluster.datadog_org_id:
+        raise HTTPException(409, 'Encerre a manutenção antes de trocar a organização Datadog.')
 
     # Validar o estado final, inclusive para PATCH/PUT parciais, antes de mutar o objeto.
     if data.get('datadog_extra_dimensions', []) is None:

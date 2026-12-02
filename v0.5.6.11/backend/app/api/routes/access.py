@@ -20,13 +20,14 @@ class AccessGroupPayload(BaseModel):
     name: str = Field(min_length=1,max_length=255)
     description: str | None = None
     is_admin: bool = False
+    can_edit: bool = False
     is_active: bool = True
     cluster_ids: list[int] = Field(default_factory=list)
 
 
 def as_dict(group):
     return {'id':group.id,'object_id':group.object_id,'name':group.name,'description':group.description,
-        'is_admin':group.is_admin,'is_active':group.is_active,'cluster_ids':sorted([c.cluster_id for c in group.clusters])}
+        'is_admin':group.is_admin,'can_edit':group.can_edit,'is_active':group.is_active,'cluster_ids':sorted([c.cluster_id for c in group.clusters])}
 
 @router.get('/groups')
 def list_groups(db:Session=Depends(get_db)):
@@ -46,7 +47,7 @@ def add_group(payload:AccessGroupPayload, db:Session=Depends(get_db)):
     except ValueError: raise HTTPException(422,'Object ID precisa ser GUID válido.')
     if db.scalar(select(EntraAccessGroup).where(EntraAccessGroup.object_id==oid)):
         raise HTTPException(409,'Object ID do grupo já cadastrado.')
-    group=EntraAccessGroup(object_id=oid,name=payload.name,description=payload.description,is_admin=payload.is_admin,is_active=payload.is_active)
+    group=EntraAccessGroup(object_id=oid,name=payload.name,description=payload.description,is_admin=payload.is_admin,is_active=payload.is_active,can_edit=payload.can_edit)
     group.clusters=[EntraGroupCluster(cluster_id=i) for i in payload.cluster_ids] if not payload.is_admin else []
     db.add(group); db.flush()
     create_audit_log(db,entity_type='entra_access_group',entity_id=group.id,action='create',after_data=as_dict(group))
@@ -66,6 +67,8 @@ def edit_group(group_id:int,payload:AccessGroupPayload,db:Session=Depends(get_db
     before=as_dict(group)
     group.object_id=oid; group.name=payload.name; group.description=payload.description
     group.is_admin=payload.is_admin; group.is_active=payload.is_active
+    if 'can_edit' in payload.model_fields_set:
+        group.can_edit = payload.can_edit
     targets=set(payload.cluster_ids) if not payload.is_admin else set()
     for existing in list(group.clusters):
         if existing.cluster_id not in targets:

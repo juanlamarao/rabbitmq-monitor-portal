@@ -128,6 +128,45 @@ class DatadogMonitorClient:
     def get_monitor(self, monitor_id: str | int) -> dict[str, Any]:
         return self._request("GET", f"/api/v1/monitor/{monitor_id}")
 
+    def find_cutover_downtimes(self, marker: str, tag: str) -> list[str]:
+        ids: list[str] = []
+        offset = 0
+        page_size = 30
+        for _ in range(1000):
+            params = httpx.QueryParams({'current_only': 'true', 'page[limit]': page_size, 'page[offset]': offset})
+            result = self._request("GET", f"/api/v2/downtime?{params}")
+            entries = result.get("data")
+            if not isinstance(entries, list):
+                raise DatadogApiError(0, "Resposta inválida ao listar manutenções.")
+            for entry in entries:
+                attributes = entry.get("attributes", {})
+                tags = attributes.get("monitor_identifier", {}).get("monitor_tags")
+                if attributes.get("message") == marker and tags == [tag] and entry.get("id"):
+                    ids.append(entry["id"])
+            if len(entries) < page_size:
+                return ids
+            offset += len(entries)
+        raise DatadogApiError(0, "Limite de paginação das manutenções excedido.")
+
+    def schedule_cutover_downtime(self, marker: str, tag: str) -> str:
+        body = {"data": {"type": "downtime", "attributes": {
+            "message": marker, "scope": "*", "monitor_identifier": {"monitor_tags": [tag]},
+            "schedule": {}, "mute_first_recovery_notification": True, "notify_end_states": [],
+        }}}
+        result = self._request("POST", "/api/v2/downtime", json_body=body)
+        downtime_id = result.get("data", {}).get("id")
+        if not downtime_id:
+            raise DatadogApiError(0, "Datadog retornou uma manutenção sem ID.")
+        return downtime_id
+
+    def cancel_cutover_downtime(self, downtime_id: str) -> None:
+        from urllib.parse import quote
+        try:
+            self._request("DELETE", "/api/v2/downtime/" + quote(downtime_id, safe=""))
+        except DatadogApiError as exc:
+            if exc.status_code != 404:
+                raise
+
     def search_managed_monitors(self, page_size: int = 100) -> list[dict[str, Any]]:
         """Paginação completa; erro em qualquer página aborta a reconciliação da org.
 

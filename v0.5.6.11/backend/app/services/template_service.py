@@ -183,9 +183,9 @@ def delete_template(db: Session, template_id: int) -> None:
     db.commit()
 
 
-def get_template_usage(db: Session, template_id: int) -> dict[str, Any]:
+def get_template_usage(db: Session, template_id: int, *, cluster_ids: set[int] | None = None) -> dict[str, Any]:
     template = get_template(db, template_id)
-    bindings = db.scalars(
+    statement = (
         select(QueueMonitorTemplate)
         .where(QueueMonitorTemplate.template_id == template.id)
         .options(
@@ -193,7 +193,10 @@ def get_template_usage(db: Session, template_id: int) -> dict[str, Any]:
             selectinload(QueueMonitorTemplate.template),
         )
         .order_by(QueueMonitorTemplate.id.desc())
-    ).all()
+    )
+    if cluster_ids is not None:
+        statement = statement.join(QueueMonitorTemplate.queue).where(RabbitMQQueue.cluster_id.in_(cluster_ids))
+    bindings = db.scalars(statement).all()
 
     queues = []
     enabled = disabled = customized = inherited = active_queues = removed_queues = 0
@@ -328,6 +331,8 @@ def serialize_queue_template_binding(binding: QueueMonitorTemplate) -> dict[str,
         "template_id": binding.template_id,
         "enabled": binding.enabled,
         "overrides": binding.overrides or None,
+        "imported_from_zabbix": binding.imported_from_zabbix,
+        "migration_sre_ops_disabled": binding.migration_sre_ops_disabled,
         "effective_config": merge_effective_config(template, binding.overrides),
         "template": template,
         "created_at": binding.created_at,

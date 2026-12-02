@@ -161,6 +161,8 @@ def execute_run(run_id):
                                 GeneratedMonitor.sync_status.notin_(['pending_delete','orphaned','disabled','deleted'])
                             )).all()
                             for mon in monitors:
+                                from app.services.cutover_service import require_confirmed_maintenance
+                                require_confirmed_maintenance(db, mon)
                                 payload = _desired_payload(mon)
                                 if not payload['query'] or not payload['message']:
                                     raise ValueError(f'Monitor {mon.id} sem query ou mensagem')

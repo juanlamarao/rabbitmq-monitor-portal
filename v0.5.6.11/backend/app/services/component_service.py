@@ -15,6 +15,7 @@ def list_queues(
     db: Session,
     *,
     cluster_id: int | None = None,
+    cluster_ids: set[int] | None = None,
     include_removed: bool = False,
     removed_only: bool = False,
     search: str | None = None,
@@ -29,6 +30,8 @@ def list_queues(
     )
     if cluster_id:
         stmt = stmt.where(RabbitMQQueue.cluster_id == cluster_id)
+    if cluster_ids is not None:
+        stmt = stmt.where(RabbitMQQueue.cluster_id.in_(cluster_ids))
     if removed_only:
         stmt = stmt.where(RabbitMQQueue.is_removed.is_(True))
     elif not include_removed:
@@ -172,7 +175,7 @@ def update_queue(db: Session, queue_id: int, payload: QueueUpdate) -> RabbitMQQu
 
 
 
-def save_queue_configuration(db: Session, queue_id: int, payload: QueueConfigurationSave) -> RabbitMQQueue:
+def save_queue_configuration(db: Session, queue_id: int, payload: QueueConfigurationSave, *, can_mark_migration: bool = False) -> RabbitMQQueue:
     """Salva metadata + lista final de templates em uma transação.
 
     A UI mantém rascunhos no navegador. Só aqui há commit, audit e enqueue Datadog.
@@ -194,6 +197,8 @@ def save_queue_configuration(db: Session, queue_id: int, payload: QueueConfigura
             raise HTTPException(status_code=422, detail=f"Template {template_id} inválido")
         if template_id not in originals and not all_templates[template_id].is_active:
             raise HTTPException(status_code=422, detail=f"Template {template_id} inativo")
+        if template_id not in originals and desired[template_id].imported_from_zabbix and not can_mark_migration:
+            raise HTTPException(403, 'A marcação de origem exige administrador.')
 
     before = queue_snapshot(queue)
     before['templates'] = [dict(template_id=b.template_id, enabled=b.enabled, overrides=b.overrides) for b in current]
@@ -225,7 +230,8 @@ def save_queue_configuration(db: Session, queue_id: int, payload: QueueConfigura
         overrides = item.overrides or None
         binding = originals.get(template_id)
         if binding is None:
-            db.add(QueueMonitorTemplate(queue_id=queue_id, template_id=template_id, enabled=item.enabled, overrides=overrides))
+            db.add(QueueMonitorTemplate(queue_id=queue_id, template_id=template_id, enabled=item.enabled,
+                                        overrides=overrides, imported_from_zabbix=item.imported_from_zabbix))
         else:
             binding.enabled = item.enabled
             binding.overrides = overrides

@@ -45,6 +45,8 @@ const emptyForm: ClusterFormPayload = {
   datadog_cluster_tag_value: '',
   datadog_use_cluster_dimension: true,
   datadog_extra_dimensions: [],
+  datadog_maintenance_tag: null,
+  datadog_maintenance_requested: true,
   datadog_cluster_tag_key: 'rabbitmq_cluster',
   datadog_vhost_tag_key: 'vhost',
   datadog_queue_tag_key: 'queue',
@@ -103,6 +105,7 @@ export default function ClusterFormPage() {
         datadog_cluster_tag_value: cluster.datadog_cluster_tag_value || cluster.name,
         datadog_use_cluster_dimension: cluster.datadog_use_cluster_dimension ?? true,
         datadog_extra_dimensions: cluster.datadog_extra_dimensions || [],
+        datadog_maintenance_tag: cluster.datadog_maintenance_tag ?? null,
         datadog_cluster_tag_key: cluster.datadog_cluster_tag_key || 'rabbitmq_cluster',
         datadog_vhost_tag_key: cluster.datadog_vhost_tag_key || 'vhost',
         datadog_queue_tag_key: cluster.datadog_queue_tag_key || 'queue',
@@ -134,6 +137,19 @@ export default function ClusterFormPage() {
       navigate('/clusters');
     },
     onError: (err) => setError(err instanceof Error ? err.message : 'Erro ao salvar cluster'),
+  });
+
+  const maintenanceMutation = useMutation({
+    mutationFn: (enabled: boolean) => apiRequest<Cluster>(`/clusters/${clusterId}/maintenance`, {
+      method: 'PUT',
+      body: JSON.stringify({ enabled }),
+    }),
+    onSuccess: () => {
+      setError(null);
+      queryClient.invalidateQueries({ queryKey: ['clusters'] });
+      queryClient.invalidateQueries({ queryKey: ['cluster', clusterId] });
+    },
+    onError: (err) => setError(err instanceof Error ? err.message : 'Erro ao atualizar manutenção'),
   });
 
   function updateField<K extends keyof ClusterFormPayload>(field: K, value: ClusterFormPayload[K]) {
@@ -388,6 +404,29 @@ export default function ClusterFormPage() {
                       <MenuItem value="agent_rabbitmq_prefixed">RabbitMQ Agent - tags rabbitmq_*</MenuItem>
                     </Select>
                   </FormControl>
+
+                  <TextField
+                    label="Tag da manutenção Datadog"
+                    value={form.datadog_maintenance_tag ?? ''}
+                    placeholder={cluster?.effective_datadog_maintenance_tag || 'Gerada automaticamente'}
+                    onChange={(e) => updateField('datadog_maintenance_tag', e.target.value.trim() || null)}
+                    helperText="Use portal_cutover:<identificador> ou mantenha a tag automática."
+                    disabled={!canEdit || Boolean(cluster?.datadog_maintenance_requested)}
+                  />
+                  {!isEdit && form.datadog_org_id && <FormControlLabel
+                    control={<Switch checked={Boolean(form.datadog_maintenance_requested)}
+                      onChange={(_, checked) => updateField('datadog_maintenance_requested', checked)} />}
+                    label="Iniciar em manutenção no Datadog"
+                  />}
+                  {isEdit && cluster?.datadog_org_id && <Stack direction="row" spacing={1} alignItems="center">
+                    <Typography variant="body2">{cluster.datadog_downtime_id ? 'Manutenção ativa' : cluster.datadog_maintenance_requested ? 'Manutenção pendente de confirmação' : 'Manutenção desabilitada'}</Typography>
+                    {canEdit && <Button type="button" disabled={maintenanceMutation.isPending}
+                      onClick={() => maintenanceMutation.mutate(!cluster.datadog_downtime_id)}>
+                      {cluster.datadog_downtime_id ? 'Encerrar manutenção' : 'Habilitar manutenção'}
+                    </Button>}
+                    {canEdit && cluster.datadog_maintenance_requested && !cluster.datadog_downtime_id && <Button type="button"
+                      disabled={maintenanceMutation.isPending} onClick={() => maintenanceMutation.mutate(false)}>Cancelar manutenção pendente</Button>}
+                  </Stack>}
 
                   <TextField
                     label="Valor do cluster no Datadog"

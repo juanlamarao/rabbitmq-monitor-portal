@@ -65,3 +65,4 @@ O conteúdo do pacote pode ocupar diretamente a raiz do repositório do BTG. O A
 - [Histórico de versões](CHANGELOG.md)
 - [API e permissões](docs/api.md)
 - [Banco de dados e evolução do schema](docs/database.md)
+- [Chaveamento do Zabbix para o Datadog e scripts SQL](docs/zabbix-cutover.md)

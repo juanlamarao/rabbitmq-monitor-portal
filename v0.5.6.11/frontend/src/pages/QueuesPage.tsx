@@ -190,6 +190,23 @@ export default function QueuesPage() {
   // Deve estar inicializado antes de draftChange() ser executada durante a renderização.
   // Caso contrário, queues com templates aplicados causam ReferenceError (TDZ).
   const metadataChanged = Boolean(selectedQueue && editState && JSON.stringify(toEditState(selectedQueue)) !== JSON.stringify(editState));
+  const migrationMutation = useMutation({
+    mutationFn: (binding: QueueMonitorTemplate) => apiRequest<QueueMonitorTemplate>(
+      `/components/queues/${binding.queue_id}/templates/${binding.id}/migration`,
+      { method: 'PUT', body: JSON.stringify(binding.imported_from_zabbix
+        ? { sre_ops_disabled: !binding.migration_sre_ops_disabled }
+        : { mark_imported: true }) },
+    ),
+    onSuccess: (saved) => {
+      setError(null);
+      setDraftBindings((current) => current.map((item) => item.id === saved.id
+        ? { ...item, imported_from_zabbix: saved.imported_from_zabbix, migration_sre_ops_disabled: saved.migration_sre_ops_disabled }
+        : item));
+      queryClient.invalidateQueries({ queryKey: ['queue-template-bindings', saved.queue_id] });
+      queryClient.invalidateQueries({ queryKey: ['queues'] });
+    },
+    onError: (err) => setError(err instanceof Error ? err.message : 'Erro ao atualizar vínculo de migração'),
+  });
   const readOnly = dialogMode === 'view';
 
   const draftChange = (binding: QueueMonitorTemplate): 'create' | 'edit' | 'remove' | null => {
@@ -265,6 +282,7 @@ export default function QueuesPage() {
         },
         templates: draftBindings.filter((binding) => !removedBindingIds.includes(binding.id)).map((binding) => ({
           template_id: binding.template_id,
+          imported_from_zabbix: Boolean(binding.imported_from_zabbix),
           enabled: binding.enabled,
           overrides: binding.overrides || null,
         })),
@@ -602,6 +620,16 @@ export default function QueuesPage() {
                               <Typography variant="caption" color="text.secondary">
                                 {binding.template.code}
                               </Typography>
+                              {binding.imported_from_zabbix && <Chip size="small" label="Migração Zabbix" sx={{ ml: 1 }} />}
+                              {!readOnly && binding.id < 0 && auth.is_admin &&
+                                <Button size="small" onClick={() => setDraftBindings((current) => current.map((item) =>
+                                  item.id === binding.id ? { ...item, imported_from_zabbix: !item.imported_from_zabbix } : item))}>
+                                  {binding.imported_from_zabbix ? 'Desmarcar origem' : 'Marcar como migrado'}
+                                </Button>}
+                              {!readOnly && binding.id > 0 && change !== 'remove' && (binding.imported_from_zabbix || auth.is_admin) &&
+                                <Button size="small" disabled={migrationMutation.isPending} onClick={() => migrationMutation.mutate(binding)}>
+                                  {!binding.imported_from_zabbix ? 'Marcar como migrado' : binding.migration_sre_ops_disabled ? 'Reativar SRE OPS' : 'Desativar SRE OPS'}
+                                </Button>}
                               {change && <Tooltip title={change === 'create' ? 'Criação' : change === 'edit' ? 'Edição' : 'Monitor será removido'}><Chip size="small" label={change === 'create' ? 'Criação' : change === 'edit' ? 'Edição' : 'Remoção'} color={change === 'remove' ? 'default' : 'info'} variant="outlined" sx={{ ml: 1, textDecoration: 'none' }}/></Tooltip>}
                             </TableCell>
                             <TableCell>

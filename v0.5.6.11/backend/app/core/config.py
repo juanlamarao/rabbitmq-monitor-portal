@@ -40,6 +40,7 @@ class Settings(BaseSettings):
     entra_admin_group_id: str = ""
     entra_observability_group_id: str = ""  # Object ID do grupo Entra autorizado a gerenciar clusters
     entra_observability_app_role: str = "Portal.Observability"
+    entra_sre_ops_app_role: str = "Portal.SREOps"
     entra_groups_source: str = "graph"  # graph ou token (compatibilidade)
     entra_graph_scopes: str = "User.Read"
     entra_groups_cache_ttl: int = 300

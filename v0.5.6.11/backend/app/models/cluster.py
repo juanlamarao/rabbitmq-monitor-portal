@@ -28,6 +28,14 @@ class RabbitMQCluster(Base):
     # Mapeamento de como este cluster aparece na Org Datadog.
     datadog_integration_type: Mapped[str] = mapped_column(String(80), nullable=False, default="custom")
     datadog_cluster_tag_value: Mapped[str | None] = mapped_column(String(255), nullable=True)
+    datadog_maintenance_tag: Mapped[str | None] = mapped_column(String(180), unique=True)
+    datadog_downtime_id: Mapped[str | None] = mapped_column(String(80))
+    datadog_maintenance_requested: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
+
+    @property
+    def effective_datadog_maintenance_tag(self) -> str:
+        from app.core.config import settings
+        return self.datadog_maintenance_tag or f"portal_cutover:id-{settings.app_env}-{self.id}"
     datadog_use_cluster_dimension: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
     datadog_extra_dimensions: Mapped[list[dict]] = mapped_column(JSON, nullable=False, default=list)
     datadog_cluster_tag_key: Mapped[str] = mapped_column(String(120), nullable=False, default="rabbitmq_cluster")

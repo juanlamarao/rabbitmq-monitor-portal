@@ -1,11 +1,36 @@
--- v0.5.6.10 - Executar uma vez por banco DEV/UAT/PROD ANTES do deploy.
--- Não altera configurações existentes; mantém filtro cluster habilitado por padrão.
--- Fazer backup antes de executar. Não executar no banco criado pelo SQL completo 001.
-ALTER TABLE rabbitmq_clusters
-  ADD COLUMN datadog_use_cluster_dimension BOOLEAN NOT NULL DEFAULT TRUE AFTER datadog_cluster_tag_value,
-  ADD COLUMN datadog_extra_dimensions JSON NULL AFTER datadog_use_cluster_dimension;
+-- Use a conexão do banco do Portal e execute o arquivo inteiro na mesma sessão.
+-- Compatível com MySQL 8.4. Pode retomar uma aplicação parcial da migração 015.
+SET @portal_ddl = IF(
+  EXISTS(SELECT 1 FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE()
+         AND TABLE_NAME = 'rabbitmq_clusters' AND COLUMN_NAME = 'datadog_use_cluster_dimension'),
+  'SELECT 1',
+  'ALTER TABLE rabbitmq_clusters ADD COLUMN datadog_use_cluster_dimension BOOLEAN NOT NULL DEFAULT TRUE'
+);
+PREPARE portal_stmt FROM @portal_ddl;
+EXECUTE portal_stmt;
+DEALLOCATE PREPARE portal_stmt;
+
+SET @portal_ddl = IF(
+  EXISTS(SELECT 1 FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE()
+         AND TABLE_NAME = 'rabbitmq_clusters' AND COLUMN_NAME = 'datadog_extra_dimensions'),
+  'SELECT 1',
+  'ALTER TABLE rabbitmq_clusters ADD COLUMN datadog_extra_dimensions JSON NULL'
+);
+PREPARE portal_stmt FROM @portal_ddl;
+EXECUTE portal_stmt;
+DEALLOCATE PREPARE portal_stmt;
+
 UPDATE rabbitmq_clusters
   SET datadog_extra_dimensions = JSON_ARRAY()
   WHERE datadog_extra_dimensions IS NULL;
-ALTER TABLE rabbitmq_clusters
-  MODIFY COLUMN datadog_extra_dimensions JSON NOT NULL;
+
+SET @portal_ddl = IF(
+  EXISTS(SELECT 1 FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE()
+         AND TABLE_NAME = 'rabbitmq_clusters' AND COLUMN_NAME = 'datadog_extra_dimensions'
+         AND IS_NULLABLE = 'YES'),
+  'ALTER TABLE rabbitmq_clusters MODIFY COLUMN datadog_extra_dimensions JSON NOT NULL',
+  'SELECT 1'
+);
+PREPARE portal_stmt FROM @portal_ddl;
+EXECUTE portal_stmt;
+DEALLOCATE PREPARE portal_stmt;

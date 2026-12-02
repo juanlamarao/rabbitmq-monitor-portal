@@ -6,8 +6,11 @@ Entradas em ordem decrescente. As notas do projeto e os READMEs das versões ant
 
 - Reorganizou a raiz para o padrão do BTG, com dois Dockerfiles, um `requirements.txt` e o laboratório Docker em `k8s/local/`.
 - Unificou o contrato dos manifestos DEV/UAT/PROD. O Azure DevOps Library fornece `APP_ENV`, e o bootstrap do MySQL incorpora o SQL a partir de uma fonte versionada.
-- Padronizou o registry corporativo e ajustou a instalação via pip e a inicialização do Uvicorn. O schema é o da v0.5.6.10.
+- Padronizou o registry corporativo e ajustou a instalação via pip e a inicialização do Uvicorn.
 - Consolidou o README do Portal, as notas de versão e os guias em `docs/`.
+- Restringiu a leitura privada aos clusters concedidos, acrescentou grupos leitores e o perfil global SRE OPS e preservou o link público de atendimento.
+- Adicionou o fluxo de manutenção do Datadog por tag e a origem Zabbix por vínculo de template, com a regra de substituição do acionamento SRE OPS.
+- Adicionou o upgrade automático do MySQL e o script 016 para o fluxo de chaveamento.
 
 ## v0.5.6.10
 

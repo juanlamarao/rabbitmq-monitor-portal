@@ -45,6 +45,10 @@ CREATE TABLE IF NOT EXISTS datadog_orgs (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 CREATE TABLE IF NOT EXISTS rabbitmq_clusters (
+  datadog_maintenance_requested BOOLEAN NOT NULL DEFAULT FALSE,
+  datadog_downtime_id VARCHAR(80) NULL,
+  datadog_maintenance_tag VARCHAR(180) NULL,
+  UNIQUE KEY datadog_maintenance_tag (datadog_maintenance_tag),
   id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
   name VARCHAR(160) NOT NULL,
   environment VARCHAR(20) NOT NULL,
@@ -163,6 +167,8 @@ CREATE TABLE IF NOT EXISTS monitor_templates (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 CREATE TABLE IF NOT EXISTS queue_monitor_templates (
+  migration_sre_ops_disabled BOOLEAN NOT NULL DEFAULT FALSE,
+  imported_from_zabbix BOOLEAN NOT NULL DEFAULT FALSE,
   id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
   queue_id BIGINT UNSIGNED NOT NULL,
   template_id BIGINT UNSIGNED NOT NULL,
@@ -369,6 +375,7 @@ CREATE TABLE IF NOT EXISTS portal_users (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
 CREATE TABLE IF NOT EXISTS entra_access_groups (
+  can_edit BOOLEAN NOT NULL DEFAULT TRUE,
   id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
   object_id VARCHAR(64) NOT NULL,
   name VARCHAR(255) NOT NULL,

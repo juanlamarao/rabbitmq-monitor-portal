@@ -93,9 +93,12 @@ class ClusterBase(BaseModel):
 
 class ClusterCreate(ClusterBase):
     api_password: str = ""
+    datadog_maintenance_tag: str | None = Field(default=None, pattern=r'^portal_cutover:[a-z0-9][a-z0-9_.-]{0,140}$', max_length=180)
+    datadog_maintenance_requested: bool = True
 
 
 class ClusterUpdate(BaseModel):
+    datadog_maintenance_tag: str | None = Field(default=None, pattern=r'^portal_cutover:[a-z0-9][a-z0-9_.-]{0,140}$', max_length=180)
     name: str | None = Field(default=None, min_length=1, max_length=160)
     environment: str | None = Field(default=None, pattern="^(prod|uat|dev)$")
     business_line: str | None = None
@@ -143,6 +146,10 @@ class ClusterRead(ORMModel):
     datadog_org_id: int | None = None
     datadog_integration_type: str = "custom"
     datadog_cluster_tag_value: str | None = None
+    datadog_maintenance_tag: str | None = None
+    datadog_downtime_id: str | None = None
+    datadog_maintenance_requested: bool = False
+    effective_datadog_maintenance_tag: str | None = None
     datadog_use_cluster_dimension: bool = True
     datadog_extra_dimensions: list[DatadogDimension] = Field(default_factory=list)
     datadog_cluster_tag_key: str = "rabbitmq_cluster"

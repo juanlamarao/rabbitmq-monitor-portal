@@ -22,6 +22,7 @@ class EntraAccessGroup(Base):
     name: Mapped[str] = mapped_column(String(255), nullable=False)
     description: Mapped[str | None] = mapped_column(Text)
     is_admin: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
+    can_edit: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
     is_active: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
     clusters = relationship('EntraGroupCluster', cascade='all, delete-orphan', back_populates='group')
 

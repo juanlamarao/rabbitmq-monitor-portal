@@ -70,11 +70,12 @@ def current_templates(db: Session) -> dict[str, DatadogWebhookTemplate]:
     return {t.kind: t for t in db.scalars(select(DatadogWebhookTemplate)).all()}
 
 
-def render_webhook_actions(db: Session, queue: RabbitMQQueue, templates: dict | None = None) -> str:
+def render_webhook_actions(db: Session, queue: RabbitMQQueue, templates: dict | None = None, *, sre_ops_override: bool | None = None) -> str:
     templates = templates if templates is not None else current_templates(db)
     result = []
     for kind in KINDS:
-        if not getattr(queue, QUEUE_FLAGS[kind], False):
+        enabled = sre_ops_override if kind == 'sre_ops' and sre_ops_override is not None else getattr(queue, QUEUE_FLAGS[kind], False)
+        if not enabled:
             continue
         template = templates.get(kind)
         # Do not emit a broken @webhook mention until the target is configured.

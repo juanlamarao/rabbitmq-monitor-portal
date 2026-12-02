@@ -68,6 +68,10 @@ export interface Cluster {
   datadog_cluster_tag_value?: string | null;
   datadog_use_cluster_dimension: boolean;
   datadog_extra_dimensions: DatadogDimension[];
+  datadog_maintenance_tag?: string | null;
+  effective_datadog_maintenance_tag?: string;
+  datadog_downtime_id?: string | null;
+  datadog_maintenance_requested?: boolean;
   datadog_cluster_tag_key: string;
   datadog_vhost_tag_key: string;
   datadog_queue_tag_key: string;
@@ -106,6 +110,8 @@ export interface ClusterFormPayload {
   datadog_cluster_tag_value?: string | null;
   datadog_use_cluster_dimension?: boolean;
   datadog_extra_dimensions?: DatadogDimension[];
+  datadog_maintenance_tag?: string | null;
+  datadog_maintenance_requested?: boolean;
   datadog_cluster_tag_key?: string;
   datadog_vhost_tag_key?: string;
   datadog_queue_tag_key?: string;
@@ -248,6 +254,8 @@ export interface QueueMonitorTemplate {
   queue_id: number;
   template_id: number;
   enabled: boolean;
+  imported_from_zabbix?: boolean;
+  migration_sre_ops_disabled?: boolean;
   overrides?: Record<string, unknown> | null;
   effective_config: Record<string, unknown>;
   template: MonitorTemplate;

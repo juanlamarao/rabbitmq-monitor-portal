@@ -6,16 +6,32 @@ from app.core.config import settings
 from app.models.access import EntraAccessGroup, EntraGroupCluster
 
 
-def editable_clusters(db: Session, identity: dict) -> set[int]:
+def assigned_clusters(db: Session, identity: dict, *, edit: bool = False) -> set[int]:
     if is_admin(identity):
         return set()  # Admin não precisa de lista
     group_ids = [v.lower() for v in identity.get('groups', [])]
     if not group_ids:
         return set()
-    rows = db.scalars(select(EntraGroupCluster.cluster_id)
+    statement = (select(EntraGroupCluster.cluster_id)
         .join(EntraAccessGroup,EntraAccessGroup.id==EntraGroupCluster.group_id)
-        .where(EntraAccessGroup.object_id.in_(group_ids),EntraAccessGroup.is_active.is_(True),EntraAccessGroup.is_admin.is_(False))).all()
-    return set(rows)
+        .where(EntraAccessGroup.object_id.in_(group_ids),EntraAccessGroup.is_active.is_(True),EntraAccessGroup.is_admin.is_(False)))
+    if edit:
+        statement = statement.where(EntraAccessGroup.can_edit.is_(True))
+    return set(db.scalars(statement))
+
+
+def editable_clusters(db: Session, identity: dict) -> set[int]:
+    return assigned_clusters(db, identity, edit=True)
+
+
+def readable_clusters(db: Session, identity: dict) -> set[int] | None:
+    """None representa o acesso global explícito de um papel Entra."""
+    if can_manage_cluster(identity):
+        return None
+    if settings.entra_sre_ops_app_role in (identity.get('roles') or []):
+        if settings.entra_groups_source != 'graph' or identity.get('groups_status') == 'ok':
+            return None
+    return assigned_clusters(db, identity)
 
 
 def can_edit_cluster(db: Session, identity: dict, cluster_id: int) -> bool:

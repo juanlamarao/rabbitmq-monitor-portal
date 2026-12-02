@@ -147,6 +147,8 @@ def apply_datadog_monitors(
             if org.id not in client_by_org_id:
                 client_by_org_id[org.id] = _get_client(org)
             client = client_by_org_id[org.id]
+            from app.services.cutover_service import require_confirmed_maintenance
+            require_confirmed_maintenance(db, monitor)
             payload = client.build_monitor_payload(
                 name=monitor.name or "",
                 monitor_type=(monitor.desired_config or {}).get("monitor_type") or "query alert",

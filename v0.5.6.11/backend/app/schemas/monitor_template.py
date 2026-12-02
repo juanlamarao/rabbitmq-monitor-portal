@@ -128,6 +128,8 @@ class QueueMonitorTemplateRead(ORMModel):
     queue_id: int
     template_id: int
     enabled: bool
+    imported_from_zabbix: bool = False
+    migration_sre_ops_disabled: bool = False
     overrides: dict[str, Any] | None = None
     effective_config: dict[str, Any]
     template: MonitorTemplateRead

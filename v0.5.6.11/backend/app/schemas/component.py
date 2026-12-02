@@ -85,6 +85,7 @@ class QueueUpdate(BaseModel):
 
 
 class QueueDesiredTemplate(BaseModel):
+    imported_from_zabbix: bool = False
     template_id: int
     enabled: bool = True
     overrides: dict[str, Any] | None = None

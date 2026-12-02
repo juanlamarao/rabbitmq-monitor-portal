@@ -6,7 +6,7 @@ from app.core.auth import _actor, _digest, SESSION_COOKIE, get_session, is_admin
 from app.core.entra_groups import revalidate_session_groups
 from app.core.redis import redis_cache_client
 import json
-from app.core.access import can_edit_cluster, can_manage_cluster
+from app.core.access import can_edit_cluster, can_manage_cluster, readable_clusters
 from app.core.config import settings
 from app.core.database import SessionLocal
 from app.models.access import EntraAccessGroup
@@ -58,6 +58,19 @@ async def authorization_middleware(request: Request, call_next):
                     admin_match=db.scalar(select(EntraAccessGroup.id).where(EntraAccessGroup.object_id.in_(groups),EntraAccessGroup.is_admin.is_(True),EntraAccessGroup.is_active.is_(True)).limit(1))
                     if admin_match: identity['_db_admin']=True
             admin=is_admin(identity)
+            scope = readable_clusters(db, identity)
+            request.state.readable_clusters = scope
+            if method in ('GET', 'HEAD') and scope is not None:
+                parts = path.strip('/').split('/')
+                cluster_id = None
+                if len(parts) == 2 and parts[0] == 'clusters' and parts[1].isdigit():
+                    cluster_id = int(parts[1])
+                if len(parts) > 2 and parts[:2] == ['components', 'queues'] and parts[2].isdigit():
+                    cluster_id = db.scalar(select(RabbitMQQueue.cluster_id).where(RabbitMQQueue.id == int(parts[2])))
+                    if cluster_id is None:
+                        return JSONResponse({'detail':'Fila não encontrada.'},status_code=404)
+                if cluster_id is not None and cluster_id not in scope:
+                    return JSONResponse({'detail':'Cluster não encontrado.'},status_code=404)
             if (path.startswith(('/admin','/access','/templates','/jobs','/datadog-sync','/datadog-sync-queue','/datadog-reconcile','/reports','/bulk-actions')) or (path == '/ui/settings' and method != 'GET')) and not (method=='GET' and (path.startswith('/templates') or path in ('/admin/sre-groups','/admin/datadog-orgs'))):
                 if not admin: return JSONResponse({'detail':'Requer administrador.'},status_code=403)
             elif path.startswith('/directory') and method!='GET':
